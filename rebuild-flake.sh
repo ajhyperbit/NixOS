@@ -106,12 +106,7 @@ KEEPALIVE_PID=$!
 trap 'kill $KEEPALIVE_PID 2>/dev/null' EXIT
 
 if command -v nh >/dev/null 2>&1; then
-	if [ -z "$args" ]; then
-		nh os "$reswitch" -H "$host" |& tee nixos-switch.log
-	else
-		# shellcheck disable=SC2086
-		nh os "$reswitch" -H "$host" $args |& tee nixos-switch.log
-	fi
+	script -qefc "nh os $reswitch -H $host $args" nixos-switch.log
 elif command -v nom >/dev/null 2>&1 && command -v unbuffer >/dev/null 2>&1; then
 	sudo unbuffer nixos-rebuild "$reswitch" --upgrade --show-trace --flake .#"$host" --log-format internal-json |& tee nixos-switch.log | nom --json
 else
