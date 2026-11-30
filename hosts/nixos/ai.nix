@@ -127,11 +127,6 @@ in
       clinfo
       rocmPackages.rocm-smi
 
-      opencode
-      opencode-desktop
-
-      lmstudio
-
       mcp-nixos
     ];
 
