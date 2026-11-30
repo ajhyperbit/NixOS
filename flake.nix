@@ -49,9 +49,9 @@
     # Kernel
     nix-cachyos-kernel = {
       url = "github:xddxdd/nix-cachyos-kernel/release";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.flake-compat.follows = "flake-compat";
-      inputs.flake-parts.follows = "flake-parts";
+      # inputs.nixpkgs.follows = "nixpkgs";
+      # inputs.flake-compat.follows = "flake-compat";
+      # inputs.flake-parts.follows = "flake-parts";
     };
 
     # Hyprland ecosystem
