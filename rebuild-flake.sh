@@ -96,21 +96,32 @@ printf "NixOS Rebuilding...\n"
 # Rebuild, output simplified errors, log trackebacks
 set -o pipefail
 
-sudo -v
 keepalive() { while true; do
 	sleep 50
 	sudo -v
 done; }
-keepalive &
-KEEPALIVE_PID=$!
-trap 'kill $KEEPALIVE_PID 2>/dev/null' EXIT
 
 if command -v nh >/dev/null 2>&1; then
-	script -qefc "nh os $reswitch -H $host $args" nixos-switch.log
-elif command -v nom >/dev/null 2>&1 && command -v unbuffer >/dev/null 2>&1; then
-	sudo unbuffer nixos-rebuild "$reswitch" --upgrade --show-trace --flake .#"$host" --log-format internal-json |& tee nixos-switch.log | nom --json
+	# Keepalive must live inside the pty so it refreshes the same tty timestamp nh uses
+	script -qefc "
+		sudo -v || exit 1
+		keepalive() { while true; do sleep 50; sudo -v; done; }
+		keepalive &
+		ka=\$!
+		trap 'kill \$ka 2>/dev/null' EXIT
+		nh os $reswitch -H $host $args
+	" nixos-switch.log
 else
-	sudo nix-shell -p nix-output-monitor.out expect.out --run "unbuffer nixos-rebuild $reswitch --upgrade --show-trace --flake .#$host --log-format internal-json |& nom --json"
+	sudo -v
+	keepalive &
+	KEEPALIVE_PID=$!
+	trap 'kill $KEEPALIVE_PID 2>/dev/null' EXIT
+
+	if command -v nom >/dev/null 2>&1 && command -v unbuffer >/dev/null 2>&1; then
+		sudo unbuffer nixos-rebuild "$reswitch" --upgrade --show-trace --flake .#"$host" --log-format internal-json |& tee nixos-switch.log | nom --json
+	else
+		sudo nix-shell -p nix-output-monitor.out expect.out --run "unbuffer nixos-rebuild $reswitch --upgrade --show-trace --flake .#$host --log-format internal-json |& nom --json"
+	fi
 fi
 
 current_tag=$(nixos-rebuild list-generations | grep True | grep -Eo '[0-9]+' | head -1)
