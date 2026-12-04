@@ -20,10 +20,6 @@
       "nct6775" # Temperature and Fan Sensor for Nuvoton NCT6798D-R
     ];
 
-    kernelParams = [
-      "amdgpu.lockup_timeout=60000"
-    ];
-
     initrd = {
       availableKernelModules = [
         "nvme"
