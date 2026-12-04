@@ -58,7 +58,7 @@
         stable.vscodium-fhs # VSCodium (open-source VS Code) in an FHS-compatible environment
         opencode # AI coding agent built for the terminal
         opencode-desktop # AI coding agent desktop client
-        lmstudio # LM Studio is an easy to use desktop app for experimenting with local and open-source Large Language Models (LLMs)
+        # lmstudio # LM Studio is an easy to use desktop app for experimenting with local and open-source Large Language Models (LLMs)
         kdePackages.kate # KDE feature-rich text editor
 
         # ── Development & Coding ──────────────────────────────────────────────────
