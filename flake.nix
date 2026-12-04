@@ -49,9 +49,6 @@
     # Kernel
     nix-cachyos-kernel = {
       url = "github:xddxdd/nix-cachyos-kernel/release";
-      # inputs.nixpkgs.follows = "nixpkgs";
-      # inputs.flake-compat.follows = "flake-compat";
-      # inputs.flake-parts.follows = "flake-parts";
     };
 
     # Hyprland ecosystem
@@ -60,29 +57,12 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.utils.follows = "flake-utils";
     };
-    # hyprsession = {
-    #   url = "github:joshurtree/hyprsession";
-    #   inputs.nixpkgs.follows = "nixpkgs";
-    #   inputs.flake-utils.follows = "flake-utils"
-    # };
 
     # Wayland ecosystem
     quickshell = {
       url = "git+https://git.outfoxxed.me/quickshell/quickshell";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-
-    # noctaliav4 = {
-    #   url = "github:noctalia-dev/noctalia/legacy-v4";
-    #   # inputs.nixpkgs.follows = "nixpkgs";
-    #   inputs.noctalia-qs.inputs.systems.follows = "nix-systems";
-    #   inputs.noctalia-qs.inputs.treefmt-nix.follows = "treefmt-nix";
-    # };
-
-    # noctaliav5 = {
-    #   url = "github:noctalia-dev/noctalia/cachix";
-    #   inputs.nixpkgs.follows = "nixpkgs";
-    # };
 
     # Theming
     stylix = {
@@ -183,7 +163,6 @@
             ./hosts/${host}/virtualization.nix
             ./hosts/common/common-module.nix
             ./hosts/common/packages/default.nix
-            # ./hosts/common/hyprland/noctalia/noctalia.nix
             ./hosts/common/hyprland/ironbar/ironbar.nix
             ./hosts/common/users.nix
             ./hosts/common/fonts.nix
