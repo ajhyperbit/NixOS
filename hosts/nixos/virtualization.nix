@@ -1,4 +1,4 @@
-{ username, ... }: {
+{ pkgs, config, username, ... }: {
   boot.kernelParams = [
     "amd_iommu=on"
     "iommu=pt"
@@ -7,6 +7,8 @@
 
     "kvmfr.static_size_mb=128"
   ];
+
+  boot.extraModulePackages = [ config.boot.kernelPackages.kvmfr ];
 
   boot.initrd.kernelModules = [
     "vfio"
@@ -37,10 +39,13 @@
       "/dev/kvmfr0"
     ]
   '';
-
-  # Create the Inter-VM Shared Memory (IVSHMEM) layer for Looking Glass
-  systemd.tmpfiles.rules = [
-    # Creates /dev/shm/looking-glass at boot, assigns it to your user group
-    "f /dev/shm/looking-glass 0660 ${username} kvm -"
+  
+  environment.systemPackages = with pkgs; [
+    looking-glass-client
   ];
+
+  environment.etc."looking-glass-client.ini".text = ''
+  [app]
+  shmFile=/dev/kvmfr0
+'';
 }

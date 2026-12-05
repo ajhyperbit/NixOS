@@ -33,8 +33,20 @@ fi
 
 host=${1:-}
 reswitch=${2:-}
-# Capture all arguments into a variable for use with nixos-rebuild
-args=${*:3} # Capture arguments starting from the 3rd argument
+
+host=${1:-}
+reswitch=${2:-}
+
+# Split off flags, everything else is forwarded to nh / nixos-rebuild
+use_log=0
+args=()
+for a in "${@:3}"; do
+	case "$a" in
+	--log | --keep-log) use_log=1 ;;
+	*) args+=("$a") ;;
+	esac
+done
+
 user=$LOGNAME
 #if [ -z "$user" ] then
 #user=$(logname)
@@ -93,8 +105,10 @@ choose "n" "Do you want to update flake.lock? [(Y)es/(N)o] (Default: No): " "sou
 
 printf "NixOS Rebuilding...\n"
 
-# Rebuild, output simplified errors, log trackebacks
 set -o pipefail
+
+needs_root=1
+[ "$reswitch" = "build" ] && needs_root=0
 
 keepalive() { while true; do
 	sleep 50
@@ -102,15 +116,25 @@ keepalive() { while true; do
 done; }
 
 if command -v nh >/dev/null 2>&1; then
-	# Keepalive must live inside the pty so it refreshes the same tty timestamp nh uses
-	script -qefc "
-		sudo -v || exit 1
-		keepalive() { while true; do sleep 50; sudo -v; done; }
-		keepalive &
-		ka=\$!
-		trap 'kill \$ka 2>/dev/null' EXIT
-		nh os $reswitch -H $host $args
-	" nixos-switch.log
+	if [ "$use_log" -eq 1 ]; then
+		# script pty: keepalive has to live inside it to share nh's tty timestamp
+		cmd=$(printf '%q ' nh os "$reswitch" -H "$host" "${args[@]}")
+		if [ "$needs_root" -eq 1 ]; then
+			inner='sudo -v || exit 1; ( while true; do sleep 50; sudo -v; done ) & ka=$!; trap "kill $ka 2>/dev/null" EXIT; '"$cmd"
+		else
+			inner="$cmd"
+		fi
+		script -qefc "$inner" nixos-switch.log
+	else
+		# Real tty: normal timestamp applies and persists across runs
+		if [ "$needs_root" -eq 1 ]; then
+			sudo -v
+			keepalive &
+			KEEPALIVE_PID=$!
+			trap 'kill $KEEPALIVE_PID 2>/dev/null' EXIT
+		fi
+		nh os "$reswitch" -H "$host" "${args[@]}"
+	fi
 else
 	sudo -v
 	keepalive &

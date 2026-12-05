@@ -20,7 +20,6 @@
     spice
     spice-gtk
 
-    looking-glass-client
     scream
   ];
 
