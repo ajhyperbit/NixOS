@@ -173,7 +173,7 @@
             ./hosts/common/virtualization.nix
             ./hosts/common/security/security.nix
             ./hosts/common/nix-alien.nix
-            ./hosts/common/webhost/default.nix
+            ./hosts/common/webhost/tailscale/default.nix
 
             #system modules
             home-manager.nixosModules.home-manager

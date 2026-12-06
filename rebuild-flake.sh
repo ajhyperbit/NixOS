@@ -120,6 +120,7 @@ if command -v nh >/dev/null 2>&1; then
 		# script pty: keepalive has to live inside it to share nh's tty timestamp
 		cmd=$(printf '%q ' nh os "$reswitch" -H "$host" "${args[@]}")
 		if [ "$needs_root" -eq 1 ]; then
+			# shellcheck disable=SC2016
 			inner='sudo -v || exit 1; ( while true; do sleep 50; sudo -v; done ) & ka=$!; trap "kill $ka 2>/dev/null" EXIT; '"$cmd"
 		else
 			inner="$cmd"

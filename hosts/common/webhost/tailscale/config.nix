@@ -7,32 +7,6 @@
 }:
 let
   domain = config.webhost.domain;
-
-  ssl =
-    if config.webhost.ssl != null then
-      config.webhost.ssl
-    else
-      "/etc/ssl/${config.webhost.domain}/domain.cert.pem";
-  sslKey =
-    if config.webhost.sslKey != null then
-      config.webhost.sslKey
-    else
-      "/etc/ssl/${config.webhost.domain}/private.key.pem";
-
-  sslAttrs = lib.mkIf config.webhost.enableDirectIPHosting.enable {
-    forceSSL = true;
-    enableACME = true;
-    sslCertificate = ssl;
-    sslCertificateKey = sslKey;
-  };
-
-  proxyPass = ''
-    proxy_set_header Host $host;
-    proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
-  '';
-  sshPortStr = builtins.toString config.webhost.domainSSH.port;
   grafanaPortStr = builtins.toString config.webhost.grafanaPort;
   searxngPortStr = builtins.toString config.webhost.searxngPort;
   forgejoPortStr = builtins.toString config.webhost.forgejoPort;
@@ -102,37 +76,16 @@ in
 
       nginx = {
         enable = true;
-        #clientMaxBodySize = "512M";
-        virtualHosts = {
-          "${domain}" = sslAttrs // {
-          };
-          "ssh.${domain}" = sslAttrs // {
-            locations."/" = {
-              proxyPass = "http://127.0.0.1:${sshPortStr}";
-              proxyWebsockets = true;
-              extraConfig = proxyPass;
-            };
-            "grafana.${domain}" = sslAttrs // {
-              locations."/" = {
-                proxyPass = "http://127.0.0.1:${grafanaPortStr}";
-                proxyWebsockets = true;
-                extraConfig = proxyPass;
-              };
-            };
-            "search.${domain}" = sslAttrs // {
-              locations."/" = {
-                proxyPass = "http://127.0.0.1:${searxngPortStr}";
-                proxyWebsockets = true;
-                extraConfig = proxyPass;
-              };
-            };
-            "git.${domain}" = sslAttrs // {
-              locations."/" = {
-                proxyPass = "http://127.0.0.1:${forgejoPortStr}";
-                proxyWebsockets = true;
-                extraConfig = proxyPass;
-              };
-            };
+        virtualHosts."git.${domain}" = {
+          onlySSL = true;
+          useACMEHost = "git.${domain}";
+          locations."/" = {
+            proxyPass = "http://127.0.0.1:${forgejoPortStr}";
+            proxyWebsockets = true;
+            extraConfig = ''
+              client_max_body_size 0;
+              proxy_request_buffering off;
+            '';
           };
         };
       };
@@ -214,8 +167,14 @@ in
     # };
 
     security.acme = {
-      acceptTerms = lib.mkIf config.webhost.enableDirectIPHosting.enable true;
+      acceptTerms = true;
       defaults.email = "${config.webhost.enableDirectIPHosting.email}";
+      certs."git.${domain}" = {
+        dnsProvider = "cloudflare";
+        environmentFile = config.sops.secrets.cloudflareAcme.path;
+        group = config.services.nginx.group;
+        dnsResolver = "1.1.1.1:53";
+      };
     };
 
     environment.systemPackages = with pkgs; [
@@ -224,10 +183,6 @@ in
       cloudflared
     ];
 
-    networking.firewall.allowedTCPPorts = [
-      22
-      80
-      443
-    ];
+    networking.hosts."127.0.0.1" = [ "git.ajhyperbit.dev" ];
   };
 }

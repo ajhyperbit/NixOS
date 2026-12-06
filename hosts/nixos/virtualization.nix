@@ -1,4 +1,9 @@
-{ pkgs, config, username, ... }: {
+{
+  pkgs,
+  config,
+  ...
+}:
+{
   boot.kernelParams = [
     "amd_iommu=on"
     "iommu=pt"
@@ -39,13 +44,13 @@
       "/dev/kvmfr0"
     ]
   '';
-  
+
   environment.systemPackages = with pkgs; [
     looking-glass-client
   ];
 
   environment.etc."looking-glass-client.ini".text = ''
-  [app]
-  shmFile=/dev/kvmfr0
-'';
+    [app]
+    shmFile=/dev/kvmfr0
+  '';
 }
