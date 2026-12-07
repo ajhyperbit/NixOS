@@ -37,6 +37,7 @@
         fusee-nano # Fusée Gelée payload injector for Nintendo Switch hacking
         theclicker # Auto-clicker
         limo # General purpose mod manager with support for the NexusMods API and LOOT
+        amethyst-mod-manager # Linux native mod manager for a variety of games
 
         # ── Communication ─────────────────────────────────────────────────────────
         (discord.override {
