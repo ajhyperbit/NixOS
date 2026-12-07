@@ -32,6 +32,7 @@
           # Wine prefix manager with per-application profiles
           removeWarningPopup = true;
         })
+        umu-launcher
       ];
     };
   };
