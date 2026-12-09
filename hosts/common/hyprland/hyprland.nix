@@ -48,6 +48,10 @@
     HYPRCURSOR_THEME = "rose-pine-hyprcursor";
   };
 
+  environment.systemPackages = with pkgs; [
+    hyprshutdown
+  ];
+
   home-manager.users.${username} = {
     home.file."NixOS-Hyprland/hosts/common/hyprland/hl.meta.lua".source =
       "${pkgs.hyprland}/share/hypr/stubs/hl.meta.lua";
