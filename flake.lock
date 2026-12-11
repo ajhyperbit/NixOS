@@ -256,32 +256,6 @@
         "type": "github"
       }
     },
-    "floorp": {
-      "inputs": {
-        "nix-systems": [
-          "nix-systems"
-        ],
-        "nixpkgs": [
-          "nixpkgs"
-        ],
-        "treefmt-nix": [
-          "treefmt-nix"
-        ]
-      },
-      "locked": {
-        "lastModified": 1797024217,
-        "narHash": "sha256-71L/3XcG0dnxGnCa7fXP9itaN/HkxB5h0Qnc+Vyr43g=",
-        "owner": "ajhyperbit",
-        "repo": "floorp-flake",
-        "rev": "84041d31283f8a1611db0975fd8f8611d0cc23bb",
-        "type": "github"
-      },
-      "original": {
-        "owner": "ajhyperbit",
-        "repo": "floorp-flake",
-        "type": "github"
-      }
-    },
     "fromYaml": {
       "flake": false,
       "locked": {
@@ -658,7 +632,6 @@
         "flake-compat": "flake-compat",
         "flake-parts": "flake-parts",
         "flake-utils": "flake-utils",
-        "floorp": "floorp",
         "home-manager": "home-manager",
         "nix-alien": "nix-alien",
         "nix-cachyos-kernel": "nix-cachyos-kernel",
