@@ -24,9 +24,8 @@
     environment = {
       systemPackages = with pkgs; [
         # ── Browsers ──────────────────────────────────────────────────────────────
-        google-chrome # Google Chrome browser
+        stable.google-chrome # Google Chrome browser
         chromium # Open-source Chromium browser
-        floorp-bin # Firefox-based privacy-focused browser
         stable.firefox-devedition # Firefox Developer Edition with devtools
 
         # ── Gaming & Emulation ────────────────────────────────────────────────────

@@ -106,6 +106,14 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-utils.follows = "flake-utils";
     };
+
+    #floorp
+    floorp = {
+      url = "github:ajhyperbit/floorp-flake";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nix-systems.follows = "nix-systems";
+      inputs.treefmt-nix.follows = "treefmt-nix";
+    };
   };
 
   outputs =
@@ -128,7 +136,7 @@
       home = "/home/${username}";
       cursor_size = 32;
       cursor_theme = "BreezeX-RosePine";
-      # Formatter related
+
       eachSystem =
         f: nixpkgs.lib.genAttrs (import nix-systems) (system: f nixpkgs.legacyPackages.${system});
       treefmtEval = eachSystem (pkgs: treefmt-nix.lib.evalModule pkgs ./format/treefmt.nix);
