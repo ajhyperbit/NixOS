@@ -4,6 +4,9 @@ A fully declarative NixOS configuration — desktop, development, gaming, AI, an
 
 ![NixOS](https://img.shields.io/badge/NixOS-unstable-blue?logo=nixos)
 ![License](https://img.shields.io/badge/license-MIT-green)
+[![AI:W WRITE](https://img.shields.io/badge/AI-WRITE-grey?style=flat&logoSize=auto&labelColor=13171f)](https://0rwx.com)
+
+> **[AI:W](https://0rwx.com)** — Unless otherwise stated, AI collaboration: parts of this repository are written with AI tools (Claude Code), and I read, review and fix everything that goes in. See [AI Usage](#ai-usage).
 
 ## Overview
 
@@ -78,6 +81,23 @@ The rebuild script primarily wraps `nh os switch`, prompts for a flake.lock upda
 ---
 
 For a deep technical walkthrough with code examples, see **[ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
+
+## AI Usage
+
+Unless otherwise stated, this repository is labelled **AI:W** under the [0rwx](https://0rwx.com) AI-usage framework, which is modelled on Unix permissions:
+
+| Level | Meaning |
+|-------|---------|
+| AI:0 | AI can't read or write to the work (hand made) |
+| AI:R | AI has read-only permissions (AI inspired) |
+| **AI:W** | **AI has read-write permissions (AI collaboration)** |
+| AI:X | The author can no longer read the work (AI made) |
+
+In practice, AI tools (Claude Code) read this configuration and write changes to it, but every change is read, reviewed and fixed by me before it is committed.
+
+Labels may be applied per commit rather than per file: a commit message can declare its own level (e.g. **AI:0**, **AI:R** or **AI:W**), and that level applies to the changes in that commit, taking precedence over the repository-wide AI:W label. Some work here is done without any AI at all.
+
+Project guidance for the AI lives in [`.claude/CLAUDE.md`](.claude/CLAUDE.md).
 
 ## License
 
