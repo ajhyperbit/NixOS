@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(sops/secrets/.decrypted~*)",
+      "Edit(sops/secrets/.decrypted~*)",
+      "Bash(*.decrypted~*)"
+    ]
+  }
+}

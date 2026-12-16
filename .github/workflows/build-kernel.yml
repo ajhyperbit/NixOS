@@ -5,8 +5,11 @@ on:
   workflow_dispatch:
 jobs:
   build:
+    # GitHub-only: never build the kernel on the self-hosted Forgejo runner.
+    # (Forgejo also ignores .github/workflows entirely while .forgejo/workflows exists;
+    # this guard is a second line of defence in case that directory is ever removed.)
     if: >
-      github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'chore: update flake.lock')
+      github.server_url == 'https://github.com' && (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'chore: update flake.lock'))
 
     runs-on: ubuntu-latest
     steps:

@@ -7,6 +7,7 @@
   imports = [
     inputs.sops-nix.nixosModules.sops
     ./config.nix
+    ../forgejo-runner.nix
   ];
 
   sops.secrets = {
@@ -36,6 +37,8 @@
     cloudflareOriginCertPK = "${config.sops.secrets.cloudflareOriginCertPK.path}";
 
     domainSSH.enable = false;
+
+    forgejoRunner.enable = true;
 
     enableDirectIPHosting.enable = false;
     enableDirectIPHosting.email = "ajhyperbit@gmail.com";
