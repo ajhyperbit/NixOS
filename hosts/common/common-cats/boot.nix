@@ -13,7 +13,7 @@
       example = true;
       description = ''
         Boot-related configuration: kernel selection, kernel parameters,
-        bootloader, initrd modules, tmpfs, AppImage binfmt registration,
+        bootloader, tmpfs, AppImage binfmt registration,
         Plymouth, and crash dump support.
       '';
     };
@@ -58,18 +58,6 @@
       loader = {
         systemd-boot.enable = lib.mkDefault true;
         efi.canTouchEfiVariables = lib.mkDefault true;
-      };
-
-      initrd = {
-        availableKernelModules = [
-          "xhci_pci"
-          "ahci"
-          "nvme"
-          "usb_storage"
-          "usbhid"
-          "sd_mod"
-        ];
-        kernelModules = [ ];
       };
 
       # Make /tmp a tmpfs

@@ -7,7 +7,7 @@
 }:
 {
   options = {
-    packages.theme-fonts.enable = lib.mkOption {
+    packages.themes-fonts.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
       example = true;
@@ -20,7 +20,7 @@
     };
   };
 
-  config = lib.mkIf config.packages.theme-fonts.enable {
+  config = lib.mkIf config.packages.themes-fonts.enable {
     environment = {
       systemPackages = with pkgs; [
         # ── Themes, Fonts & Appearance ────────────────────────────────────────────

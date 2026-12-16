@@ -6,6 +6,9 @@
   ...
 }:
 let
+  # Must match the SATA-SSD mount in drives.nix
+  ollamaHome = "/run/media/${username}/SATA-SSD/ollama";
+
   ollamaModelConfigs = {
     # "devstral-small-2:24b" = {
     #   numCtx = 8192;
@@ -135,7 +138,7 @@ in
     services = {
       ollama = {
         enable = true;
-        home = "/run/media/${username}/SATA_SSD/ollama";
+        home = ollamaHome;
         package = pkgs.ollama-rocm;
         user = "ollama";
         group = "users";
@@ -211,7 +214,7 @@ in
       tmpfiles = {
         settings = {
           "ollamaConfig" = {
-            "/run/media/${username}/SATA_SSD/ollama" = {
+            ${ollamaHome} = {
               d = {
                 group = "users";
                 mode = "0755";
@@ -222,7 +225,7 @@ in
         };
         #  rules = [
         #   # Type Path                                  Mode UID    GID Age Argument
-        #   "d     /run/media/${username}/SATA_SSD/ollama 0755 ollama 100 -   -"
+        #   "d     ${ollamaHome} 0755 ollama 100 -   -"
         # ];
       };
     };

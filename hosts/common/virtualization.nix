@@ -15,11 +15,6 @@
     # podman-desktop
     podman-compose # start group of containers for dev
 
-    virt-manager
-    virt-viewer
-    spice
-    spice-gtk
-
     scream
   ];
 
@@ -68,7 +63,6 @@
   programs.virt-manager.enable = true;
 
   users.users.${username} = {
-    isNormalUser = true;
     extraGroups = [
       "kvm"
       "qemu"

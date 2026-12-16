@@ -1,11 +1,10 @@
 {
-  self,
+  inputs,
   pkgs,
   ...
 }:
 {
-  environment.systemPackages =
-    with self.inputs.nix-alien.packages.${pkgs.stdenv.hostPlatform.system}; [
-      nix-alien
-    ];
+  environment.systemPackages = with inputs.nix-alien.packages.${pkgs.stdenv.hostPlatform.system}; [
+    nix-alien
+  ];
 }

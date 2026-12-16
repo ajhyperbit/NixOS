@@ -10,7 +10,7 @@ keepDays=$keepDaysDef
 ## Usage
 usage() {
 	# shellcheck disable=SC2059
-	printf "Usage:\n\t ./trim-generations.sh <keep-gernerations> <keep-days> <profile> \n\n (defaults are: Keep-Gens=$keepGensDef Keep-Days=$keepDaysDef Profile=user)\n\n",
+	printf "Usage:\n\t ./trim-generations.sh <keep-gernerations> <keep-days> <profile> \n\n (defaults are: Keep-Gens=$keepGensDef Keep-Days=$keepDaysDef Profile=user)\n\n"
 	printf "If you enter any parameters, you must enter all three, or none to use defaults.\n"
 	printf "Example:\n\t trim-generations.sh 15 10 home-manager\n"
 	printf "  this will work on the home-manager profile and keep all generations from the\n"
@@ -33,7 +33,7 @@ if [ $# -eq 1 ]; then # if help requested
 	exit 3
 
 elif [ $# -eq 0 ]; then # print the defaults
-	printf "The current defaults are:\n Keep-Gens=%s Keep-Days=%s \n\n", "$keepGensDef", "$keepDaysDef"
+	printf "The current defaults are:\n Keep-Gens=%s Keep-Days=%s \n\n" "$keepGensDef" "$keepDaysDef"
 	read -rp "Keep these defaults? (y/n):" answer
 
 	case "$answer" in
@@ -65,12 +65,12 @@ else
 	fi
 fi
 if (($# < 1)); then
-	printf "Keeping default: %s generations OR %s days, whichever is more\n", "$keepGensDef", "$keepDaysDef"
+	printf "Keeping default: %s generations OR %s days, whichever is more\n" "$keepGensDef" "$keepDaysDef"
 elif [[ $# -le 2 ]]; then
 	printf "\nError: Not enough arguments.\n\n" >&2
 	usage
 	exit 1
-elif (($# > 4)); then
+elif (($# > 3)); then
 	printf "\nError: Too many arguments.\n\n" >&2
 	usage
 	exit 2
@@ -176,7 +176,7 @@ choose() {
 
 # printf "profile = $profile\n\n"
 ## Query nix-env for generations list
-IFS=$'\n' nixGens=("$(nix-env --list-generations -p "$profile" | sed 's:^\s*::; s:\s*$::' | tr '\t' ' ' | tr -s ' ')")
+mapfile -t nixGens < <(nix-env --list-generations -p "$profile" | sed 's:^\s*::; s:\s*$::' | tr '\t' ' ' | tr -s ' ')
 timeNow=$(date +%s)
 
 ## Get info on oldest generation

@@ -108,7 +108,6 @@
         rofi # Application launcher and window switcher
         bemenu # Dynamic Wayland-native menu (dmenu alternative)
         pyprland # Python-based plugin host for Hyprland extensions
-        hypridle # Idle management daemon for Hyprland (lock/DPMS)
         hyprcursor # Cursor theme engine for Hyprland
         wlogout # Wayland logout and session action menu
         wallust # Generate color schemes from wallpapers
@@ -118,7 +117,6 @@
         xlsclients # List X11 clients (identify what is running via XWayland)
         xsettingsd # Lightweight XSETTINGS daemon for cursor/theme propagation
         xrdb # X resource database manager
-        nwg-look # GTK settings editor for wlroots-based compositors
         brightnessctl # Read and control display/backlight brightness
         imagemagick # Image manipulation and conversion CLI toolkit
 
@@ -141,7 +139,6 @@
         onlyoffice-desktopeditors # Full-featured open-source office suite, again
         hunspell # Spell checker library
         hunspellDicts.en_US # Hunspell English (US) dictionary
-        hunspellDicts.en-us # Hunspell English (US) dictionary (alternate package name)
         eog # GNOME image viewer
         impression # Bootable USB drive creator (simple GUI)
         usbimager # Minimal bootable USB image writer

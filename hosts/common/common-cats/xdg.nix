@@ -1,12 +1,13 @@
 # XDG portal and Qt configuration
 {
   lib,
+  pkgs,
   config,
   ...
 }:
 {
   options = {
-    common.xdg-qt.enable = lib.mkOption {
+    common.xdg.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
       example = true;
@@ -17,17 +18,21 @@
     };
   };
 
-  config = lib.mkIf config.common.xdg-qt.enable {
+  config = lib.mkIf config.common.xdg.enable {
     services.spice-vdagentd.enable = true;
 
     xdg = {
+      # The Hyprland portal comes from programs.hyprland and the KDE one from
+      # Plasma; the wlr portal is intentionally not enabled (it conflicts with
+      # xdg-desktop-portal-hyprland for screen sharing).
       portal = {
         enable = true;
-        extraPortals = [
-          #xdg-desktop-portal-gtk
-          #xdg-desktop-portal-kde
-        ];
+        extraPortals = [ pkgs.xdg-desktop-portal-gtk ];
         xdgOpenUsePortal = true;
+        configPackages = [
+          pkgs.xdg-desktop-portal-gtk
+          pkgs.xdg-desktop-portal
+        ];
       };
     };
     qt = {

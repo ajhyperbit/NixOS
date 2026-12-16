@@ -95,18 +95,6 @@
       inputs.nix-index-database.follows = "nix-index-database";
     };
 
-    # VSCode extensions
-    nix4vscode = {
-      url = "github:nix-community/nix4vscode";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.systems.follows = "nix-systems";
-    };
-    nix-vscode-extensions = {
-      url = "github:nix-community/nix-vscode-extensions/00e11463876a04a77fb97ba50c015ab9e5bee90d";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.flake-utils.follows = "flake-utils";
-    };
-
     #floorp
     floorp = {
       url = "github:ajhyperbit/floorp-flake";
@@ -123,8 +111,8 @@
       nixos-hardware, # hardware-specific modules
       nix-cachyos-kernel, # cachyos kernels
       home-manager, # home manager
-      nix-index-database, # nix index db # package overlay/tool (never used as far as I remember) # Declaritve VS code stuff # More declaritve VS code stuff # framework fan control
-      stylix, # personal configuration overlay
+      nix-index-database, # prebuilt nix-index database
+      stylix, # theming framework (module imported, not enabled)
       disko, # disk management
       nix-systems,
       treefmt-nix,
@@ -164,7 +152,6 @@
             ./hosts/${host}/ai.nix
             ./hosts/${host}/gpg-agent.nix
             ./hosts/${host}/drives.nix
-            #./hosts/${host}/disko/disks.nix
             ./hosts/${host}/input.nix
             ./hosts/${host}/audio.nix
             ./hosts/${host}/${host}-hm.nix
@@ -177,12 +164,11 @@
             ./hosts/common/fonts.nix
             ./hosts/common/audio.nix
             ./hosts/common/desktop-entries/default-apps.nix
-            ./hosts/common/startup.nix
             ./hosts/common/temp-fixes.nix
             ./hosts/common/virtualization.nix
             ./hosts/common/security/security.nix
             ./hosts/common/nix-alien.nix
-            ./hosts/common/webhost/tailscale/default.nix
+            ./hosts/common/webhost/services/default.nix
 
             #system modules
             home-manager.nixosModules.home-manager

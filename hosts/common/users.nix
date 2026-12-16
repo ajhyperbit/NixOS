@@ -1,31 +1,7 @@
-# Users - NOTE: Packages defined on this will be on current user only
-{
-  pkgs,
-  username,
-  ...
-}:
-let
-  inherit (import ./variables.nix) gitUsername;
-in
-{
-  users = {
-    users."${username}" = {
-      homeMode = "755";
-      isNormalUser = true;
-      description = "${gitUsername}";
-      extraGroups = [
-        "networkmanager"
-        "wheel"
-        "scanner"
-        "lp"
-        "video"
-        "input"
-        "audio"
-      ];
-    };
-
-    defaultUserShell = pkgs.zsh;
-  };
+# Login shell (zsh) configuration.
+# The user account itself is defined in common-cats/user-config.nix.
+{ pkgs, ... }: {
+  users.defaultUserShell = pkgs.zsh;
 
   environment.shells = with pkgs; [ zsh ];
   environment.systemPackages = with pkgs; [ fzf ];

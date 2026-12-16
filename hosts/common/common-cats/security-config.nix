@@ -32,19 +32,19 @@
                 options = [ "NOPASSWD" ];
               }
               {
-                command = "${pkgs.systemd}bin/systemctl reboot";
+                command = "${pkgs.systemd}/bin/systemctl reboot";
                 options = [ "NOPASSWD" ];
               }
               {
-                command = "${pkgs.systemd}bin/systemctl kexec";
+                command = "${pkgs.systemd}/bin/systemctl kexec";
                 options = [ "NOPASSWD" ];
               }
               {
-                command = "/run/current-system/sw/bin/sudo modprobe cec";
+                command = "/run/current-system/sw/bin/modprobe cec";
                 options = [ "NOPASSWD" ];
               }
               {
-                command = "/run/current-system/sw/bin/sudo modprobe -r cec";
+                command = "/run/current-system/sw/bin/modprobe -r cec";
                 options = [ "NOPASSWD" ];
               }
             ];

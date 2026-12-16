@@ -5,6 +5,9 @@
   username,
   ...
 }:
+let
+  inherit (import ../variables.nix) gitUsername;
+in
 {
   options = {
     common.user-config.enable = lib.mkOption {
@@ -23,7 +26,8 @@
   config = lib.mkIf config.common.user-config.enable {
     users.users.${username} = {
       isNormalUser = true;
-      description = "AJHyperBit";
+      homeMode = "755";
+      description = gitUsername;
       extraGroups = [
         "flatpak"
         "disk"
@@ -32,6 +36,9 @@
         "wheel"
         "audio"
         "video"
+        "input"
+        "scanner"
+        "lp"
         "greeter"
         "gamemode"
         "seat"

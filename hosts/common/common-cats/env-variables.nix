@@ -4,6 +4,7 @@
   pkgs,
   config,
   cursor_theme,
+  cursor_size,
   ...
 }:
 {
@@ -37,7 +38,7 @@
       ];
 
       XCURSOR_THEME = "${cursor_theme}";
-      XCURSOR_SIZE = 32; # {cursor_size};
+      XCURSOR_SIZE = cursor_size;
 
       QT_QPA_PLATFORM = "wayland";
       QT_WAYLAND_DISABLE_WINDOWDECORATION = "1";

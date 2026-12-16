@@ -6,7 +6,7 @@ This document explores the design decisions, subsystem implementations, and tool
 
 - **Single source of truth** — One flake defines everything: system packages, user dotfiles, secrets, disk layout, kernel parameters, and services. No imperative setup scripts.
 - **Hosts inherit from common** — Machine-specific config lives in `hosts/<hostname>/`; shared logic lives in `hosts/common/`. The `nixos-otg` host is an in-progress portable variant.
-- **Modules are reusable** — Driver modules (`modules/`) and the `webhost` module (`hosts/common/webhost/`) expose NixOS option interfaces so they can be composed cleanly.
+- **Modules are reusable** — The `webhost` module (`hosts/common/webhost/`) expose NixOS option interfaces so they can be composed cleanly.
 - **Everything is pinned** — The flake lock file provides exact input hashes. `follows` directives in inputs avoid duplicate `nixpkgs` instances.
 
 ### Repository Hosting
@@ -26,13 +26,9 @@ This repository is primarily hosted on the self-hosted Forgejo instance at [git.
 │   ├── config.nix              # SOPS-Nix module: default key and file paths
 │   └── secrets/secrets.yaml    # Encrypted secrets (API keys, TLS certs, tokens)
 ├── modules/
-│   ├── amd-drivers.nix         # AMD GPU driver module
-│   ├── nvidia-drivers.nix      # NVIDIA driver module with configurable options
-│   ├── intel-drivers.nix       # Intel GPU driver module
-│   ├── nvidia-prime-drivers.nix # NVIDIA Prime (hybrid graphics) module
-│   ├── vm-guest-services.nix   # SPICE/QEMU guest agent services
-│   ├── iso.nix                 # ISO image generation settings
 │   └── local-hardware-clock.nix # RTC in local time (dual-boot compatibility)
+├── archive/                    # Unused files kept for reference (not imported); each
+│                               # starts with a comment naming its original path
 ├── hosts/
 │   ├── nixos/                  # Main desktop configuration
 │   │   ├── config.nix          # Hardware-specific: CPU microcode, kernel modules, networking
@@ -40,29 +36,28 @@ This repository is primarily hosted on the self-hosted Forgejo instance at [git.
 │   │   ├── audio.nix           # PipeWire audio pipeline
 │   │   ├── cachyos-kernel.nix  # CachyOS kernel override
 │   │   ├── drives.nix          # Filesystem mounts
-│   │   ├── nixos-hm.nix        # Home Manager bridge (passes specialArgs)
-│   │   ├── nvidia.nix          # Secondary GPU (RTX 3050) driver config
+│   │   ├── nixos-hm.nix        # Home Manager bridge (passes specialArgs, imports home.nix)
+│   │   ├── home.nix            # Home Manager stateVersion
 │   │   ├── virtualization.nix  # VFIO binding, KVMFR, libvirt tunables
-│   │   ├── gpg-agent.nix       # GPG agent SSH socket configuration
-│   │   ├── input.nix           # Keyboard, mouse, input devices
-│   │   └── disko/              # Declarative disk partitioning
+│   │   ├── gpg-agent.nix       # GPG agent configuration
+│   │   └── input.nix           # fcitx5 IME + Japanese fonts
 │   ├── common/                 # Shared across all hosts
-│   │   ├── common.nix          # Core system: boot, networking, locale, services
+│   │   ├── common-module.nix   # Auto-imports common-cats/ + hyprland
+│   │   ├── common-cats/        # Core system split by concern (boot, networking, services, …)
 │   │   ├── hyprland/           # Compositor, greetd, UWSM, Hyprlock, Hypridle
 │   │   ├── packages/           # Package category system (see below)
-│   │   ├── users.nix           # User definitions
-│   │   ├── fonts.nix           # System fonts
+│   │   ├── users.nix           # Login shell (zsh); the account is in common-cats/user-config.nix
+│   │   ├── fonts.nix           # System fonts and fontconfig defaults
+│   │   ├── audio.nix           # PipeWire / WirePlumber configuration
 │   │   ├── security/           # Kernel sysctl hardening
-│   │   ├── webhost/            # Self-hosting module (Forgejo, Grafana, Cloudflare)
-│   │   ├── virtualization.nix  # Shared virt config (libvirt, QEMU)
-│   │   ├── vscode.nix          # Declarative VSCode/VSCodium extensions
+│   │   ├── webhost/            # Self-hosting: services/ (Forgejo, Grafana, Cloudflare) + forgejo-runner.nix
+│   │   ├── virtualization.nix  # Shared virt config (libvirt, QEMU, podman)
 │   │   ├── nix-alien.nix       # nix-alien for running unpatched binaries
 │   │   ├── desktop-entries/    # XDG MIME default applications
-│   │   ├── dotfiles/git.nix    # Git user config
-│   │   └── home.nix            # Home Manager: cursor, Qt theming
+│   │   └── temp-fixes.nix      # Workarounds for upstream breakage
 │   └── nixos-otg/              # Portable/on-the-go config (in progress)
 ├── scripts/
-│   ├── rebuild-flake.sh        # Main rebuild wrapper
+│   ├── pin-gen.sh              # Pin a generation as a boot entry + GC root
 │   ├── update-flake.sh         # Update flake.lock + commit
 │   ├── trim-generations.sh     # Garbage-collect old Nix generations
 │   └── tag.sh                  # Tag successful rebuilds
@@ -88,7 +83,7 @@ Run with: `nix fmt`
 **Quality of life:**
 - `direnv` + `nix-direnv` for automatic environment loading
 - `nix-index-database` + `nix-alien` for running unpatched FHS binaries
-- `nh clean` scheduled monthly to garbage-collect old store paths
+- `clean` shell alias runs `nh clean all` (keeps 7 days / 5 generations); not scheduled
 
 ---
 
@@ -114,7 +109,7 @@ Example category structure:
 | `wine.nix` | `packages.wine.enable` |
 | `usb-devices.nix` | `packages.usb-devices.enable` |
 | `libraries.nix` | `packages.libraries.enable` |
-| `ardunio.nix` | `packages.ardunio.enable` |
+| `arduino.nix` | `packages.arduino.enable` |
 | `plasma.nix` | `packages.plasma.enable` |
 
 Additionally, Proton GE versions are defined as overlay packages under `package-overlays/proton-ge-overlays/`, with each version pinned by URL and SHA256 hash.
@@ -213,11 +208,12 @@ Usage: ./rebuild-flake.sh <host> <action>
 **Flow:**
 1. Prompts whether to update `flake.lock` (runs `update-flake.sh` which does `nix flake update` + `git commit`)
 2. Runs `nh os <action> -H <host>` with a sudo keep-alive background process
-3. Logs output to `nixos-switch.log`
+3. On `switch`/`boot`, creates a git tag for the new generation
 4. Prints a generation identifier: `Gen-<hostname>-<gen>-<git-hash>[-dirty]`
 
 Additional scripts:
-- `tag.sh` — Tags the current generation for git-based rollback
-- `trim-generations.sh` — Garbage-collects old Nix generations with configurable retention
-- `flake-check.sh` — Runs `nix flake check` and filters errors
+- `scripts/tag.sh` — Tags the current generation and offers to push the tag to both remotes
+- `scripts/trim-generations.sh` — Garbage-collects old Nix generations with configurable retention
+- `scripts/pin-gen.sh` — Pins a generation (GC root + systemd-boot entry)
+- `./rebuild-flake.sh check` / `fmt` — Shortcuts for `nix flake check` / `nix fmt`
 

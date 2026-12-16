@@ -1,7 +1,6 @@
 {
   inputs,
   self,
-  host,
   system,
   username,
   cursor_size,
@@ -13,7 +12,6 @@
   home-manager.users.${username} = {
     imports = [
       ./home.nix
-      ../../hosts/${host}/home.nix
     ];
   };
   home-manager.extraSpecialArgs = {

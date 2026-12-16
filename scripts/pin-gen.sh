@@ -31,7 +31,7 @@ GEN=$1
 DIR1=$2
 
 if [ -z "$GEN" ]; then
-	printf "Usage: %s <generation> <directory>\n", "$GEN"
+	printf "Usage: %s <generation> <directory>\n" "$0"
 	printf "Generation: the generation's number you want to pin\n"
 	printf "Directory: where you want the Gen-GEN#.nix file to go.\n"
 	exit 1
@@ -44,7 +44,7 @@ fi
 STORE=$(readlink -f "/nix/var/nix/profiles/system-$GEN-link")
 
 if [ ! -e "$STORE" ]; then
-	printf "Error: Generation link not found: /nix/var/nix/profiles/system-%s-link\n", "$GEN"
+	printf "Error: Generation link not found: /nix/var/nix/profiles/system-%s-link\n" "$GEN"
 	exit 1
 fi
 
@@ -56,7 +56,7 @@ if [ -e "$DIR2" ]; then
 	printf "Directory already exists\n"
 else
 	sudo ln -s "$STORE" "/nix/var/nix/gcroots/manual/Gen-$GEN"
-	printf "Symlink created: /nix/var/nix/gcroots/manual/Gen-%s -> %s\n", "$GEN", "$STORE"
+	printf "Symlink created: /nix/var/nix/gcroots/manual/Gen-%s -> %s\n" "$GEN" "$STORE"
 fi
 
 mkdir -p "$DIR1"
@@ -64,7 +64,7 @@ mkdir -p "$DIR1"
 path=$(pwd)
 
 if [ "$path" != "$DIR1" ]; then
-	pushd "$DIR1" || return
+	pushd "$DIR1" || exit 1
 fi
 
 conf=$(sudo tail -5 "/boot/loader/entries/nixos-generation-$GEN.conf")

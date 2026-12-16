@@ -1,4 +1,9 @@
-{ pkgs, ... }: {
+{
+  lib,
+  pkgs,
+  ...
+}:
+{
   fonts = {
     #Fonts support
     enableDefaultPackages = true;
@@ -18,18 +23,21 @@
         corefonts
         carlito
       ]
-      ++ builtins.filter lib.attrsets.isDerivation (builtins.attrValues pkgs.nerd-fonts);
+      ++ builtins.filter lib.isDerivation (builtins.attrValues pkgs.nerd-fonts);
     fontconfig = {
       enable = true;
       defaultFonts = {
-        monospace = [ "Meslo LG M Regular Nerd Font Complete Mono" ];
+        monospace = [
+          "Hack Nerd Font"
+          "Noto Sans Mono CJK JP"
+        ];
         serif = [
           "Noto Serif"
-          "Source Han Serif"
+          "Noto Serif CJK JP"
         ];
         sansSerif = [
           "Noto Sans"
-          "Source Han Sans"
+          "Noto Sans CJK JP"
         ];
       };
     };

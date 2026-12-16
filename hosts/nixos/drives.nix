@@ -5,11 +5,7 @@
     #  options = [ "noatime" ];
   };
 
-  fileSystems."/bin" = {
-    device = "/usr/bin";
-    fsType = "none";
-    options = [ "bind" ];
-  };
+  # /bin is provided by services.envfs (common-cats/services.nix)
 
   fileSystems."/boot" = {
     device = "/dev/disk/by-uuid/8BFE-691B";

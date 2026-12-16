@@ -15,7 +15,7 @@
         Development tooling: CLI utilities, editors and IDEs (Neovim,
         VS Code, VSCodium, Kate), Git/GitHub tooling, build systems,
         language runtimes, and Nix-specific tooling such as
-        nixos-generators, nixfmt, alejandra, direnv, nvd, and
+        nixos-generators, nixfmt, alejandra, nvd, and
         nix-output-monitor.
       '';
     };
@@ -75,7 +75,6 @@
         nixos-generators # Generate NixOS images for various deployment targets
         nixfmt # Official formatter for Nix code
         inputs.alejandra.defaultPackage.${stdenv.hostPlatform.system} # Opinionated Nix code formatter
-        direnv # Automatically load/unload env vars per directory
         nvd # Nix/NixOS package version diff tool
         nix-output-monitor # Prettier output for nix build commands
         # nix-inspect # Interactive TUI for inspecting nix configs and other expressions

@@ -5,7 +5,7 @@ logs
 nixos-hyprland.code-workspace
 *.code-workspace
 images/**
-result
+result*
 disko.html
 *.decrypted~secrets.*
 hosts/common/hyprland/hl.meta.lua

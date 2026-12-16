@@ -45,8 +45,8 @@ user=$LOGNAME
 
 if [ -z "$host" ] || [ -z "$reswitch" ]; then
 	printf "Usage: %s <host> <rebuild method>\n" "$0"
-	printf "  <host>: 'nixos' or 'nixtop'\n"
-	printf "  <rebuild method>: 'switch', 'boot', 'test', or 'build'\n"
+	printf "  <host>: a nixosConfigurations name from flake.nix (e.g. 'nixos')\n"
+	printf "  <rebuild method>: 'switch', 'boot', 'test', 'build', or 'dry-activate'\n"
 	printf "For more help, use -h or --help\n"
 	exit 3
 fi
@@ -130,11 +130,6 @@ fi
 if [ "$reswitch" != "test" ] && [ "$reswitch" != "build" ]; then
 	#Pulled from https://github.com/NixOS/nixpkgs/blob/66aa98b29099c636622a9d9c18370f13701716f6/pkgs/os-specific/linux/nixos-rebuild/nixos-rebuild.sh#L596
 	last_tag=$(git describe --tags --always)
-	hash=$(git rev-parse --short HEAD)
-
-	if [[ $(git status --short) != '' ]]; then
-		dirty='-dirty'
-	fi
 
 	if [ "$last_tag" != "Gen-$hostname-$current_tag-$hash$dirty" ]; then
 		# shellcheck disable=SC2086

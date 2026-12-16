@@ -11,16 +11,13 @@
       default = true;
       example = true;
       description = ''
-        Miscellaneous system settings, including the default host
-        platform, disabling the NixOS documentation, and enabling
-        zram swap.
+        Miscellaneous system settings: disabling the NixOS
+        documentation and enabling zram swap.
       '';
     };
   };
 
   config = lib.mkIf config.common.system-misc.enable {
-    nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
-
     documentation.nixos.enable = false;
 
     #home-manager.useGlobalPkgs = true;

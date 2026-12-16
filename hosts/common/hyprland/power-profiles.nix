@@ -1,7 +1,0 @@
-{ ... }: {
-  services = {
-    tuned = {
-      enable = true;
-    };
-  };
-}

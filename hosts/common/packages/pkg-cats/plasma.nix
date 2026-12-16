@@ -6,7 +6,7 @@
 }:
 {
   options = {
-    packages.drkonqi-fix.enable = lib.mkOption {
+    packages.plasma.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
       example = true;
@@ -18,7 +18,7 @@
     };
   };
 
-  config = lib.mkIf config.packages.drkonqi-fix.enable {
+  config = lib.mkIf config.packages.plasma.enable {
     environment.plasma6.excludePackages = with pkgs.kdePackages; [
       drkonqi
     ];

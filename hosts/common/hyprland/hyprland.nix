@@ -1,6 +1,7 @@
 {
   pkgs,
   username,
+  cursor_size,
   ...
 }:
 {
@@ -42,9 +43,9 @@
     Type=Application
   '';
 
-  environment.sessionVariables = rec {
+  environment.sessionVariables = {
     QML_IMPORT_PATH = "${pkgs.hyprland-qt-support}/lib/qt-6/qml";
-    HYPRCURSOR_SIZE = 32; # {cursor_size};
+    HYPRCURSOR_SIZE = cursor_size;
     HYPRCURSOR_THEME = "rose-pine-hyprcursor";
   };
 

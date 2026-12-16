@@ -20,7 +20,7 @@ This repository defines the entire system configuration for my primary desktop, 
 - **Declarative AI stack** — Ollama with ROCm acceleration, per-model parameter overrides via Nix-generated Modelfiles, and IDE integration (OpenCode, Continue) all wired through Home Manager
 - **Self-hosted infrastructure** — Forgejo, Grafana, and Cloudflare Tunnel defined as a reusable `webhost` module, all routed through a custom domain
 - **Kernel & network hardening** — Sysctl TCP/IP hardening (BBR congestion control, SYN flood protection, reverse-path filtering), kernel parameter tuning, and ZRAM swap
-- **Hyprland ecosystem** — UWSM session management, Stylix theming, Noctalia notification center, Rose Pine cursors, and greetd with tuigreet
+- **Hyprland ecosystem** — UWSM session management, ironbar, Rose Pine cursors, and greetd with tuigreet
 - **CI-style tooling** — `treefmt` with alejandra + nixfmt + deadnix + shellcheck for code quality; custom rebuild scripts with generation tagging and `nh` integration
 
 ## Architecture
@@ -32,9 +32,10 @@ hosts/
   common/                  Shared config consumed by all hosts
     hyprland/              Compositor, greeter, screen lock, idle management
     packages/              Toggleable package categories (auto-imported)
-    webhost/               Forgejo, Grafana, Cloudflare Tunnel module
+    webhost/               Forgejo, Grafana, Cloudflare Tunnel module + Forgejo Actions runner
     security/              Kernel sysctl hardening
-modules/                   Reusable hardware driver modules (NVIDIA, AMD, Intel, VM guests)
+modules/                   Small reusable NixOS modules (local hardware clock)
+archive/                   Unused configs kept for reference (not imported)
 sops/                      Encrypted secrets + SOPS-Nix integration
 scripts/                   Flake update, generation trimming, tagging
 format/                    treefmt configuration
@@ -62,7 +63,7 @@ nix fmt
 nix flake check
 ```
 
-The rebuild script primarily wraps `nh os switch`, prompts for a flake.lock update, tags successful generations, and logs output to `nixos-switch.log`.
+The rebuild script primarily wraps `nh os switch`, prompts for a flake.lock update, and tags successful generations.
 
 ## Key Aspects
 
@@ -73,9 +74,8 @@ The rebuild script primarily wraps `nh os switch`, prompts for a flake.lock upda
 | [sops-nix](https://github.com/Mic92/sops-nix) | Secret management |
 | [disko](https://github.com/nix-community/disko) | Declarative disk partitioning |
 | [CachyOS kernel](https://github.com/xddxdd/nix-cachyos-kernel) | Performance-optimized kernel |
-| [Noctalia](https://github.com/noctalia-dev/noctalia) | Notification center for Hyprland |
 | [treefmt](https://github.com/numtide/treefmt-nix) | Multi-formatter runner |
-| [nh](https://github.com/oddlama/nh) | NixOS helper CLI |
+| [nh](https://github.com/nix-community/nh) | NixOS helper CLI |
 | [nix-alien](https://github.com/thiagokokada/nix-alien) | Run unpatched binaries on NixOS |
 
 ---

@@ -13,8 +13,7 @@
       description = ''
         System tooling: hardware monitoring and benchmarks, disk and
         storage utilities (Btrfs, partitioning, recovery, deduplication),
-        and networking/remote access clients such as Tailscale,
-        FileZilla, PuTTY, and Remmina.
+        and networking/remote access clients such as FileZilla, PuTTY, and Remmina.
       '';
     };
   };
@@ -61,7 +60,6 @@
         duperemove # Deduplication of files
 
         # ── Networking & Remote Access ────────────────────────────────────────────
-        tailscale # WireGuard-based mesh VPN
         filezilla # Cross-platform FTP, FTPS, and SFTP client
         putty # SSH and serial terminal emulator
         remmina # Remote desktop client supporting RDP, VNC, and SSH

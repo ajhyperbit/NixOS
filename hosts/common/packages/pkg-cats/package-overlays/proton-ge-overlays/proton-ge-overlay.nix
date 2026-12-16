@@ -19,7 +19,7 @@ let
 in
 {
   options = {
-    packages.proton-Packages.enable = lib.mkOption {
+    packages.proton-ge.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
       example = true;
@@ -30,18 +30,18 @@ in
       '';
     };
 
-    packages.proton-Packages.packages = lib.mkOption {
+    packages.proton-ge.packages = lib.mkOption {
       type = lib.types.listOf lib.types.package;
       default = [ ];
       description = "Custom Proton packages built from the proton-versions directory.";
     };
   };
 
-  config = lib.mkIf config.packages.proton-Packages.enable {
+  config = lib.mkIf config.packages.proton-ge.enable {
     nixpkgs.overlays = [ proton-ge-overlay ];
 
-    packages.proton-Packages.packages = map (name: pkgs.${name}) (lib.attrNames protonPackages);
+    packages.proton-ge.packages = map (name: pkgs.${name}) (lib.attrNames protonPackages);
 
-    programs.steam.extraCompatPackages = config.packages.proton-Packages.packages;
+    programs.steam.extraCompatPackages = config.packages.proton-ge.packages;
   };
 }

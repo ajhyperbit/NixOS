@@ -6,32 +6,10 @@
     fcitx5.addons = [ pkgs.fcitx5-mozc ];
   };
 
-  # Install fonts
+  # Japanese fonts for the IME (defaults are set in hosts/common/fonts.nix)
   fonts.packages = with pkgs; [
-    corefonts
-    noto-fonts
     noto-fonts-cjk-sans
-    noto-fonts-color-emoji
+    noto-fonts-cjk-serif
     ipafont
   ];
-
-  # Set default fonts
-  lib.mkMerge = {
-    fonts.fontconfig.defaultFonts = {
-      monospace = [
-        "Hack Nerd Font"
-        "Noto Sans Mono CJK JP"
-      ];
-
-      sansSerif = [
-        "Noto Sans"
-        "Noto Sans CJK JP"
-      ];
-
-      serif = [
-        "Noto Serif"
-        "Noto Serif CJK JP"
-      ];
-    };
-  };
 }

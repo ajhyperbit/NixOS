@@ -83,13 +83,7 @@
     #vintagestory
   ];
 
-  lib.mkMerge = {
-    users.users.${username} = {
-      extraGroups = [
-        "ddclient"
-      ];
-    };
-  };
+  users.users.${username}.extraGroups = [ "ddclient" ];
 
   #ANCHOR - Services
 
@@ -184,36 +178,7 @@
     };
   };
 
-  #XDG Portals
-  xdg = {
-    #autostart.enable = true;
-    portal = {
-      enable = true;
-      wlr.enable = true;
-      extraPortals = with pkgs; [
-        #xdg-desktop-portal
-        #xdg-desktop-portal-kde
-        xdg-desktop-portal-gtk
-        #xdg-desktop-portal-hyprland
-      ];
-      xdgOpenUsePortal = true;
-      configPackages = [
-        pkgs.xdg-desktop-portal-gtk
-        pkgs.xdg-desktop-portal
-      ];
-
-      config = {
-        #  common = {
-        #    default = [
-        #      "kde"
-        #      ];
-        #  };
-        #"org.freedesktop.impl.portal.FileChooser"= [
-        #  "kde"
-        #    ];
-      };
-    };
-  };
+  # XDG portals are configured in hosts/common/common-cats/xdg.nix
 
   nix.settings.max-jobs = 2;
 
