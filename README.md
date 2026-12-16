@@ -93,9 +93,11 @@ Unless otherwise stated, this repository is labelled **AI:W** under the [0rwx](h
 | **AI:W** | **AI has read-write permissions (AI collaboration)** |
 | AI:X | The author can no longer read the work (AI made) |
 
-In practice, AI tools (Claude Code) read this configuration and write changes to it, but every change is read, reviewed and fixed by me before it is committed.
+In practice, AI tools (Claude Code, OpenCode) may read this configuration and write changes to it, but every change is read, reviewed and fixed by me before it is committed. I do not intend for this repo to ever be used in a AI:X format.
 
-Labels may be applied per commit rather than per file: a commit message can declare its own level (e.g. **AI:0**, **AI:R** or **AI:W**), and that level applies to the changes in that commit, taking precedence over the repository-wide AI:W label. Some work here is done without any AI at all.
+Labels may be applied per commit rather than per file: a commit message can declare its own level (e.g. **AI:0**, **AI:R** or **AI:W**), and that level applies to the changes in that commit, taking precedence over the repository-wide AI:W label. Some work here may be done without any AI at all. 
+
+Everything before the commit `c066278` should be presumed to be **AI:W** regardless as I would not be able to confidently say what was AI:0, AI:R, or AI:W.
 
 Project guidance for the AI lives in [`.claude/CLAUDE.md`](.claude/CLAUDE.md).
 
