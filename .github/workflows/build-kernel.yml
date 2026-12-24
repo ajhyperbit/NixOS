@@ -33,13 +33,6 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: DeterminateSystems/nix-installer-action@main
-        with:
-          # Upstream's own cache often has the kernel already: substituting from it
-          # turns a multi-hour compile into a download. fallback: build if it fails.
-          extra-conf: |
-            extra-substituters = https://cache.lantian.pub/lantian
-            extra-trusted-public-keys = lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ=
-            fallback = true
       - uses: cachix/cachix-action@v15
         with:
           name: ${{ env.CACHE }}
