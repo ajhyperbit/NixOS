@@ -1,22 +1,83 @@
 name: build-kernel
+# Keep the ajhyperbit Cachix cache warm with the newest CachyOS kernel, so a local
+# `nix flake update` + rebuild finds it already built instead of waiting on CI.
+#
+# Every run: bump only the nix-cachyos-kernel input (in the runner's checkout; nothing
+# is committed), evaluate the kernel's store path, and build + push it only if Cachix
+# doesn't have it yet. The kernel comes from the input's `pinned` overlay, which builds
+# against nix-cachyos-kernel's own nixpkgs, so its store path depends only on that
+# input's revision: what CI builds here is what the local machine will ask for.
 on:
-  push:
-    branches: [nixos]
+  schedule:
+    - cron: "23 */6 * * *" # every 6 hours; a run with nothing to do takes a couple of minutes
   workflow_dispatch:
+    inputs:
+      force:
+        description: Build and push even if Cachix already has the kernel
+        type: boolean
+        default: false
+# One kernel build at a time; a scheduled run waits for a build still in progress.
+concurrency:
+  group: build-kernel
+  cancel-in-progress: false
 jobs:
   build:
-    # GitHub-only: never build the kernel on the self-hosted Forgejo runner.
-    # (Forgejo also ignores .github/workflows entirely while .forgejo/workflows exists;
-    # this guard is a second line of defence in case that directory is ever removed.)
-    if: >
-      github.server_url == 'https://github.com' && (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'chore: update flake.lock'))
-
+    # GitHub-only: never build the kernel on the self-hosted Forgejo runner,
+    # which also picks up .github/workflows.
+    if: github.server_url == 'https://github.com'
     runs-on: ubuntu-latest
+    timeout-minutes: 355 # GitHub-hosted jobs are capped at 6h
+    env:
+      CACHE: ajhyperbit
+      KERNEL: .#nixosConfigurations.nixos.config.boot.kernelPackages.kernel
     steps:
       - uses: actions/checkout@v5
       - uses: DeterminateSystems/nix-installer-action@main
+        with:
+          # Upstream's own cache often has the kernel already: substituting from it
+          # turns a multi-hour compile into a download. fallback: build if it fails.
+          extra-conf: |
+            extra-substituters = https://cache.lantian.pub/lantian
+            extra-trusted-public-keys = lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ=
+            fallback = true
       - uses: cachix/cachix-action@v15
         with:
-          name: ajhyperbit
+          name: ${{ env.CACHE }}
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-      - run: nix build .#nixosConfigurations.nixos.config.boot.kernelPackages.kernel
+      - name: Update nix-cachyos-kernel and check Cachix
+        id: check
+        run: |
+          set -euo pipefail
+          nix flake update nix-cachyos-kernel
+          rev=$(jq -r '.nodes["nix-cachyos-kernel"].locked.rev' flake.lock)
+          out=$(nix eval --raw "$KERNEL.outPath")
+          hash=$(basename "$out" | cut -d- -f1)
+
+          code=$(curl -sS -o /dev/null -w '%{http_code}' "https://$CACHE.cachix.org/$hash.narinfo")
+          case "$code" in
+            200) cached=true ;;
+            404) cached=false ;;
+            *) echo "::error::Unexpected HTTP $code from Cachix for $hash.narinfo"; exit 1 ;;
+          esac
+
+          if [ "$cached" = true ] && [ "${{ inputs.force }}" != true ]; then
+            needs_build=false
+          else
+            needs_build=true
+          fi
+          echo "needs_build=$needs_build" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### CachyOS kernel"
+            echo "- nix-cachyos-kernel: \`$rev\`"
+            echo "- kernel: \`$out\`"
+            echo "- already in Cachix: $cached"
+            echo "- building: $needs_build"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Build kernel and push to Cachix
+        if: steps.check.outputs.needs_build == 'true'
+        run: |
+          set -euo pipefail
+          # ^* = every output (out, dev, modules). Push explicitly: cachix-action's
+          # automatic push only covers paths built here, not ones substituted from upstream.
+          nix build "$KERNEL^*" --no-link --print-out-paths | cachix push "$CACHE"
