@@ -109,10 +109,8 @@
 
     #floorp
     floorp = {
-      url = "github:ajhyperbit/floorp-flake";
+      url = "github:Floorp-Projects/Floorp-Nix";
       inputs.nixpkgs.follows = "nixpkgs";
-      inputs.nix-systems.follows = "nix-systems";
-      inputs.treefmt-nix.follows = "treefmt-nix";
     };
   };
 

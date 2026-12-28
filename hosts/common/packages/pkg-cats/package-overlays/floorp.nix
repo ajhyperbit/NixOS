@@ -4,9 +4,5 @@
   ...
 }:
 {
-  nixpkgs.overlays = [ inputs.floorp.overlays.default ];
-
-  environment.systemPackages = with pkgs; [
-    floorp-bin
-  ];
+  environment.systemPackages = [ inputs.floorp.packages.${pkgs.stdenv.hostPlatform.system}.default ];
 }

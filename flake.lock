@@ -258,27 +258,21 @@
     },
     "floorp": {
       "inputs": {
-        "nix-systems": [
-          "nix-systems"
-        ],
         "nixpkgs": [
           "nixpkgs"
-        ],
-        "treefmt-nix": [
-          "treefmt-nix"
         ]
       },
       "locked": {
-        "lastModified": 1797573697,
-        "narHash": "sha256-XoMHz6s0eA2T++/Xo1uGq2tThAXoqIlWZPFXtYmsKl4=",
-        "owner": "ajhyperbit",
-        "repo": "floorp-flake",
-        "rev": "dd2dc940e1b3fa385491f25c0d8638c129ce01c7",
+        "lastModified": 1797511364,
+        "narHash": "sha256-shieMH12z/myWOF+OM8sTO1w1Osh+2W7F8VHPf9kySc=",
+        "owner": "Floorp-Projects",
+        "repo": "Floorp-Nix",
+        "rev": "9141bc2af5a43d15aef8d0be6ffb22f16cdead3a",
         "type": "github"
       },
       "original": {
-        "owner": "ajhyperbit",
-        "repo": "floorp-flake",
+        "owner": "Floorp-Projects",
+        "repo": "Floorp-Nix",
         "type": "github"
       }
     },
