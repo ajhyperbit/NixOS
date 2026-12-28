@@ -59,6 +59,7 @@
         opencode # AI coding agent built for the terminal
         opencode-desktop # AI coding agent desktop client
         claude-code # Agentic coding tool
+        t3code #Minimal web GUI for coding agents
         # lmstudio # LM Studio is an easy to use desktop app for experimenting with local and open-source Large Language Models (LLMs)
         kdePackages.kate # KDE feature-rich text editor
 
