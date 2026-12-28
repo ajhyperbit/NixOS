@@ -22,6 +22,14 @@
   };
 
   config = lib.mkIf config.common.services.enable {
+    # services.flatpak.enable turns on fonts.fontDir.enable, which makes NixOS default
+    # this to /run/current-system/sw/share/X11/fonts and rebuild Xwayland with it, so
+    # Xwayland is compiled locally instead of downloaded from cache.nixos.org.
+    # "" is the package's own default, so the cached Xwayland is used. It only
+    # affects legacy X11 core fonts (e.g. xterm bitmap fonts); fontconfig-based apps
+    # are unaffected. Revert this if an old X11 app shows missing fonts.
+    programs.xwayland.defaultFontPath = "";
+
     services = {
       desktopManager.plasma6.enable = true;
       # Enable the OpenSSH daemon.
