@@ -135,9 +135,13 @@ if [ "$UPDATE_STATUS" = 0 ] && [ "$BUILD_STATUS" = 0 ]; then
 	if [ "$baseline" = failed ]; then
 		echo "::warning::The current flake.lock fails to build, but the updated one builds: committing a flake.lock update fixes it."
 	fi
-	if [ -z "$open" ]; then exit 0; fi
+	if [ -z "$open" ]; then
+		echo "No issue needed. (no-op)"
+		exit 0
+	fi
 	if has passing; then
 		echo "#$open already notes that the check passes; leaving it alone."
+		echo "No issue change needed. (no-op)"
 		exit 0
 	fi
 
