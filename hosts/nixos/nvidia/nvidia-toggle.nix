@@ -59,11 +59,18 @@ in
         default = false;
         example = true;
         description = ''
-          Keep Hyprland (aquamarine) on the AMD card only, by pointing
-          `AQ_DRM_DEVICES` at a udev symlink `/dev/dri/amd-primary`. Without this,
-          a Hyprland session started while the NVIDIA card is connected may open
-          it as a second GPU and block `nvidia --disconnect`.
-          If the symlink is ever missing, Hyprland will fail to start.
+          Keep Hyprland (aquamarine) off the NVIDIA card, so it never holds the
+          card open and blocks `nvidia --disconnect`.
+
+          aquamarine opens every DRM card that appears while it runs, ignoring
+          `AQ_DRM_DEVICES` (that is only read at startup), and opens it through
+          logind's TakeDevice. logind only hands out devices it has attached to
+          the session's seat, which needs udev's `seat` tag. This removes the
+          `seat` and `master-of-seat` tags from the NVIDIA card's DRM node, so
+          TakeDevice fails and the compositor (any logind-based one) skips the
+          card, both on hotplug and at startup. Render nodes are untouched, so
+          CUDA, NVENC and PRIME offload still work; only driving displays
+          plugged into the NVIDIA card from the compositor is lost.
         '';
       };
     };
@@ -93,10 +100,10 @@ in
       }
 
       (lib.mkIf cfg.hyprland.enable {
+        # extraRules lands in 99-local.rules, after 71-seat.rules adds the tags.
         services.udev.extraRules = ''
-          SUBSYSTEM=="drm", KERNEL=="card[0-9]*", DRIVERS=="amdgpu", SYMLINK+="dri/amd-primary"
+          SUBSYSTEM=="drm", KERNEL=="card[0-9]*", DRIVERS=="nvidia", TAG-="seat", TAG-="master-of-seat"
         '';
-        environment.sessionVariables.AQ_DRM_DEVICES = "/dev/dri/amd-primary";
       })
     ]
   );
