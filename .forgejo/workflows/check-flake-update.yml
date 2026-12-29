@@ -15,8 +15,8 @@ name: check-flake-update
 # A manual run keeps nix-cachyos-kernel at its locked revision (unless the
 # `update-kernel` input is ticked), so testing never builds a new kernel.
 #
-# CPU use: scheduled runs use ~3/4 of the cores and are cut off after
-# BUILD_TIMEOUT; manual runs use ~1/4 of the cores and have no time limit, so
+# CPU use: scheduled runs use ~3/4 of the CPU threads and are cut off after
+# BUILD_TIMEOUT; manual runs use ~1/4 of the threads and have no time limit, so
 # testing can run while the machine is in use.
 on:
   schedule:
@@ -82,9 +82,10 @@ jobs:
           # runner only kills this shell, which would otherwise leave timeout and nix
           # running on their own. Tested with kill -9 of the step shell.
           #
-          # CPU budget: 3/4 of the cores on a schedule, 1/4 on a manual run, split
-          # into up to 2 parallel builds (--max-jobs) of --cores each. The daemon
-          # honours both from this non-trusted user. It's a soft cap: it sets how
+          # CPU budget: 3/4 of the CPU threads (nproc) on a schedule, 1/4 on a
+          # manual run, split into up to 2 parallel builds (--max-jobs) of --cores
+          # threads each (--cores is a thread count: it becomes make -j). The
+          # daemon honours both from this non-trusted user. It's a soft cap: it sets how
           # many builds run and the -j they're given, not a hard cgroup limit.
           # build.log keeps the raw output for the report; the awk filter only folds
           # the build output in the log view (the plan and errors stay visible).
@@ -100,10 +101,10 @@ jobs:
           fi
           [ "$budget" -ge 1 ] || budget=1
           jobs=$((budget >= 2 ? 2 : 1))
-          cores=$((budget / jobs))
-          echo "Building with $jobs parallel build(s) x $cores core(s) = $((jobs * cores)) of $total cores, $limit."
+          threads=$((budget / jobs))
+          echo "Building with $jobs parallel build(s) x $threads thread(s) = $((jobs * threads)) of $total CPU threads, $limit."
           "${run[@]}" nix build "$TOPLEVEL" --no-link -L --keep-going \
-            --max-jobs "$jobs" --cores "$cores" 2>&1 |
+            --max-jobs "$jobs" --cores "$threads" 2>&1 |
             tee build.log | awk -f .forgejo/scripts/group-nix-log.awk
           echo "status=${PIPESTATUS[0]}" >> "$FORGEJO_OUTPUT"
           exit 0
