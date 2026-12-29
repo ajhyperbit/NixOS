@@ -11,8 +11,12 @@
 # to confirm and close. `flake-update/passing` marks that the success comment was
 # made, so the next successful runs stay quiet until a new failure removes it.
 #
-# Environment: LABEL, TOPLEVEL, BUILD_TIMEOUT, UPDATE_STATUS, BUILD_STATUS, and the
-# FORGEJO_* variables the runner sets. Reads update.log and build.log in the cwd.
+# The issue also says whether the system already failed to build with the current
+# flake.lock (the baseline build before the update), or the update broke it.
+#
+# Environment: LABEL, TOPLEVEL, BUILD_MINUTES, BASELINE_STATUS, UPDATE_STATUS,
+# BUILD_STATUS, and the FORGEJO_* variables the runner sets. Reads baseline.log,
+# update.log and build.log in the cwd (each may be missing if its step didn't run).
 # The failed update/build step already marks the run red, so this exits 0 once it
 # has reported (or decided not to) and non-zero only if reporting itself failed.
 set -euo pipefail
@@ -58,8 +62,65 @@ comment() {
 		api "/issues/$1/comments" -X POST -d @- >/dev/null
 }
 
+# Print the nix error blocks of log $1: each `error:` line plus its indented
+# continuation lines (eval traces, "last N log lines" of a failed builder). Falls
+# back to the end of the log.
+error_blocks() {
+	local out
+	out=$(strip "$1" | awk '/^error:/ {p=1; print; next}
+		p && (/^[[:space:]]/ || /^$/) {print; next}
+		{p=0}')
+	if [ -n "$out" ]; then printf '%s\n' "$out"; else strip "$1" | tail -n 60; fi
+}
+
+# Print a short version of the error blocks on stdin. With --keep-going nix prints
+# one "Cannot build" block per derivation that only failed because a dependency
+# did; those are dropped (and counted), as are repeated blocks and output paths.
+# Each real builder failure keeps only its last 10 log lines. Other errors
+# (evaluation, cache) are kept whole. The issue has the full text collapsed below.
+summarize() {
+	awk '
+	function flush(   i, start) {
+		if (head == "") return
+		if (dep) { ndep++ }
+		else if (!(head in seen)) {
+			seen[head] = 1
+			print head
+			for (i = 1; i <= nbody; i++) print body[i]
+			start = nlog > 10 ? nlog - 9 : 1
+			if (nlog > 10) print "       > ... (" nlog - 10 " earlier log lines in the full error below)"
+			for (i = start; i <= nlog; i++) print logl[i]
+			if (hint != "") print hint
+		}
+		head = ""; nbody = 0; nlog = 0; dep = 0; paths = 0; hint = ""
+	}
+	/^error:/ { flush(); head = $0; next }
+	head == "" { next }
+	/^       Reason: [0-9]+ dependenc(y|ies) failed/ { dep = 1; next }
+	/^       Output paths:/ { paths = 1; next }
+	paths && /^         \/nix\/store\// { next }
+	{ paths = 0 }
+	/^       >( |$)/ { logl[++nlog] = $0; next }
+	/^       Last [0-9]+ log lines:/ { next }
+	/^       For full logs, run:/ { next }
+	/^         nix log / { hint = "       (full build log: " substr($0, 10) ")"; next }
+	{ body[++nbody] = $0 }
+	END {
+		flush()
+		if (ndep) print "\n(" ndep " more derivation(s) failed only because a dependency above failed.)"
+	}'
+}
+
+# Did the current flake.lock build before the update? (empty: step didn't run)
+case "${BASELINE_STATUS:-}" in
+0) baseline=ok ;;
+124) baseline=timeout ;;
+"") baseline=unknown ;;
+*) baseline=failed ;;
+esac
+
 if [ "$UPDATE_STATUS" = 0 ] && [ "$BUILD_STATUS" = 124 ]; then
-	echo "::warning::Build did not finish within $BUILD_TIMEOUT; no issue opened."
+	echo "::warning::Builds did not finish within $BUILD_MINUTES minutes; no issue opened."
 	exit 0
 fi
 
@@ -71,6 +132,9 @@ has() { grep -qxF "$LABEL/$1" <<<"$labels"; }
 # --- Success ------------------------------------------------------------------
 if [ "$UPDATE_STATUS" = 0 ] && [ "$BUILD_STATUS" = 0 ]; then
 	echo "Build with the updated flake.lock succeeded."
+	if [ "$baseline" = failed ]; then
+		echo "::warning::The current flake.lock fails to build, but the updated one builds: committing a flake.lock update fixes it."
+	fi
 	if [ -z "$open" ]; then exit 0; fi
 	if has passing; then
 		echo "#$open already notes that the check passes; leaving it alone."
@@ -111,13 +175,7 @@ else
 	log=build.log
 fi
 strip "$log" >clean.log
-
-# Nix error blocks: each `error:` line plus its indented continuation lines (eval
-# traces, "last N log lines" of a failed builder). Fall back to the end of the log.
-awk '/^error:/ {p=1; print; next}
-     p && (/^[[:space:]]/ || /^$/) {print; next}
-     {p=0}' clean.log >errors.txt
-[ -s errors.txt ] || tail -n 60 clean.log >errors.txt
+error_blocks "$log" >errors.txt
 
 # Problems on this machine's side (no internet/DNS, nix-daemon unreachable, GitHub
 # rate limit) aren't reported: a run hit by one can't finish anyway, and the next
@@ -151,41 +209,7 @@ fi
 kind_list=$(printf '%s, ' "${kinds[@]}")
 kind_list=${kind_list%, }
 
-# Summary of errors.txt for the top of the issue. With --keep-going nix prints one
-# "Cannot build" block per derivation that only failed because a dependency did;
-# those are dropped (and counted), as are repeated blocks and output paths. Each
-# real builder failure keeps only its last 10 log lines. Other errors (evaluation,
-# cache) are kept whole. The full text goes in a collapsed section below it.
-awk '
-function flush(   i, start) {
-	if (head == "") return
-	if (dep) { ndep++ }
-	else if (!(head in seen)) {
-		seen[head] = 1
-		print head
-		for (i = 1; i <= nbody; i++) print body[i]
-		start = nlog > 10 ? nlog - 9 : 1
-		if (nlog > 10) print "       > ... (" nlog - 10 " earlier log lines in the full error below)"
-		for (i = start; i <= nlog; i++) print logl[i]
-		if (hint != "") print hint
-	}
-	head = ""; nbody = 0; nlog = 0; dep = 0; paths = 0; hint = ""
-}
-/^error:/ { flush(); head = $0; next }
-head == "" { next }
-/^       Reason: [0-9]+ dependenc(y|ies) failed/ { dep = 1; next }
-/^       Output paths:/ { paths = 1; next }
-paths && /^         \/nix\/store\// { next }
-{ paths = 0 }
-/^       >( |$)/ { logl[++nlog] = $0; next }
-/^       Last [0-9]+ log lines:/ { next }
-/^       For full logs, run:/ { next }
-/^         nix log / { hint = "       (full build log: " substr($0, 10) ")"; next }
-{ body[++nbody] = $0 }
-END {
-	flush()
-	if (ndep) print "\n(" ndep " more derivation(s) failed only because a dependency above failed.)"
-}' errors.txt >summary.txt
+summarize <errors.txt >summary.txt
 [ -s summary.txt ] || cp errors.txt summary.txt
 
 summary=$(head -c 8000 summary.txt)
@@ -193,12 +217,45 @@ errors=$(head -c 20000 errors.txt)
 tail=$(tail -n 1000 clean.log | tail -c 60000)
 updated=$(strip update.log | head -c 8000)
 date=$(date +%Y-%m-%d)
+ref="\`${FORGEJO_REF_NAME:-?}\` at \`$(git rev-parse --short HEAD 2>/dev/null || echo '?')\`"
+
+# Baseline: the same build with the flake.lock as committed, before the update.
+baseline_section=""
+case "$baseline" in
+ok)
+	title="flake.lock update breaks the build ($date)"
+	intro="The system builds with the current \`flake.lock\` but not with an updated one ($date): **the update broke it**."
+	before="builds"
+	;;
+failed)
+	title="System build is already broken before the flake.lock update ($date)"
+	intro="The system already fails to build with the current \`flake.lock\` ($date), so this is **not (only) caused by the update**. Fix the config or the locked inputs first."
+	before="fails"
+	error_blocks baseline.log >baseline-errors.txt
+	baseline_section="<details>
+<summary>Errors before the update (current flake.lock)</summary>
+
+\`\`\`\`text
+$(summarize <baseline-errors.txt | head -c 8000)
+\`\`\`\`
+
+</details>
+"
+	;;
+*)
+	title="flake.lock update breaks the build ($date)"
+	intro="The system doesn't build with an updated \`flake.lock\` ($date). Whether it built before the update is unknown (that build didn't finish)."
+	before="unknown"
+	;;
+esac
 
 cat >body.md <<EOF
-The system no longer builds with an updated \`flake.lock\` ($date).
+$intro
 
+- **Before the update:** $before
 - **Kind:** $kind_list
 - **Failed step:** \`$stage\`
+- **Checked:** $ref
 - **Run:** $run_url (full log)
 
 ### Error
@@ -207,6 +264,7 @@ The system no longer builds with an updated \`flake.lock\` ($date).
 $summary
 \`\`\`\`
 
+$baseline_section
 <details>
 <summary>Full error output</summary>
 
@@ -246,7 +304,7 @@ if [ -n "$open" ]; then
 	fi
 	echo "Commented on #$open ($kind_list)"
 else
-	jq -n --rawfile body body.md --arg title "flake.lock update breaks the build ($date)" \
+	jq -n --rawfile body body.md --arg title "$title" \
 		--argjson ids "$ids" --argjson main "$(label_id "$LABEL")" \
 		'{title: $title, body: $body, labels: ([$main] + $ids)}' |
 		api /issues -X POST -d @- | jq -r --arg k "$kind_list" '"Opened #\(.number) (\($k))"'
