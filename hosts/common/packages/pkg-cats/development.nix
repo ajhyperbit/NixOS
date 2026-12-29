@@ -41,7 +41,6 @@
         traceroute # Trace network path to a host
         ethtool # Query and control network driver and hardware settings
         dialog # Create TUI dialog boxes from shell scripts
-        eza # Modern ls replacement with color, icons, and git info
         duf # Disk usage viewer with a clean TUI layout
         dysk # Filesystem info viewer (df alternative)
         chafa # Render images as Unicode/ANSI art in the terminal
