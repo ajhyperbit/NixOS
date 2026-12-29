@@ -1,16 +1,18 @@
 name: build-kernel
-# Keep the ajhyperbit Cachix cache warm with the newest CachyOS kernel (and the NVIDIA
-# kernel module built against it), so a local `nix flake update` + rebuild finds them
-# already built instead of waiting on CI.
+# Keep the ajhyperbit Cachix cache warm with the CachyOS kernel (and the NVIDIA kernel
+# module built against it), both for the committed flake.lock and for the newest
+# nix-cachyos-kernel, so a local rebuild finds them already built, before and after
+# the next `nix flake update`.
 #
 # Every run: bump only the nix-cachyos-kernel input (in the runner's checkout; nothing
-# is committed), evaluate the store path of each target, and build + push the ones
-# Cachix doesn't have yet. Targets: the kernel, plus the closed NVIDIA module
-# (hardware.nvidia.package.mod) when the host enables hardware.nvidia (nixos.nvidia.enable).
-# Both come from the input's `pinned` overlay, whose kernelPackages set builds against
-# nix-cachyos-kernel's own nixpkgs, so their store paths depend only on that input's
-# revision: what CI builds here is what the local machine will ask for. The NVIDIA
-# userspace (nvidia-x11) doesn't depend on the kernel and is already in lantian's cache.
+# is committed), evaluate the store path of each target under both the committed and
+# the updated lock, and build + push the ones Cachix doesn't have yet. Targets: the
+# kernel, plus the closed NVIDIA module (hardware.nvidia.package.mod) when the host
+# enables hardware.nvidia (nixos.nvidia.enable). Both come from the input's `pinned`
+# overlay, whose kernelPackages set builds against nix-cachyos-kernel's own nixpkgs,
+# so their store paths depend only on that input's revision: what CI builds here is
+# what the local machine will ask for. Paths built along the way (the NVIDIA .run
+# download, nvidia-x11) are pushed by cachix-action's daemon.
 on:
   schedule:
     - cron: "23 */6 * * *" # every 6 hours; a run with nothing to do takes a couple of minutes
@@ -52,58 +54,75 @@ jobs:
         id: check
         run: |
           set -euo pipefail
+          committed_lock="$RUNNER_TEMP/committed.lock"
+          updated_lock="$RUNNER_TEMP/updated.lock"
+          plan="$RUNNER_TEMP/build-plan"
+          cp flake.lock "$committed_lock"
           nix flake update nix-cachyos-kernel
-          rev=$(jq -r '.nodes["nix-cachyos-kernel"].locked.rev' flake.lock)
+          cp flake.lock "$updated_lock"
+          : > "$plan"
 
-          # name|attribute; every output (^*) of each attribute is built and pushed.
-          targets=("kernel|$CFG.boot.kernelPackages.kernel")
-          if [ "$(nix eval "$CFG.hardware.nvidia.enabled")" = true ]; then
-            targets+=("nvidia-module|$CFG.hardware.nvidia.package.mod")
-          fi
-
+          rev_of() { jq -r '.nodes["nix-cachyos-kernel"].locked.rev' "$1"; }
           {
             echo "### CachyOS kernel"
-            echo "- nix-cachyos-kernel: \`$rev\`"
+            echo "- committed nix-cachyos-kernel: \`$(rev_of "$committed_lock")\`"
+            echo "- updated nix-cachyos-kernel: \`$(rev_of "$updated_lock")\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
-          build=()
-          for t in "${targets[@]}"; do
-            name=${t%%|*}
-            attr=${t#*|}
-            out=$(nix eval --raw "$attr.outPath")
-            hash=$(basename "$out" | cut -d- -f1)
-
-            code=$(curl -sS -o /dev/null -w '%{http_code}' "https://$CACHE.cachix.org/$hash.narinfo")
-            case "$code" in
-              200) cached=true ;;
-              404) cached=false ;;
-              *) echo "::error::Unexpected HTTP $code from Cachix for $hash.narinfo ($name)"; exit 1 ;;
-            esac
-
-            if [ "$cached" = false ] || [ "${{ inputs.force }}" = true ]; then
-              build+=("$attr^*")
-              building=true
-            else
-              building=false
+          # Check every target under both locks; a path seen twice (no update) is checked once.
+          declare -A seen=()
+          for lock in "$committed_lock" "$updated_lock"; do
+            label=$(basename "$lock" .lock)
+            # name|attribute; every output (^*) of each attribute is built and pushed.
+            targets=("kernel|$CFG.boot.kernelPackages.kernel")
+            if [ "$(nix eval --reference-lock-file "$lock" "$CFG.hardware.nvidia.enabled")" = true ]; then
+              targets+=("nvidia-module|$CFG.hardware.nvidia.package.mod")
             fi
-            echo "- $name: \`$out\` (already in Cachix: $cached, building: $building)" >> "$GITHUB_STEP_SUMMARY"
+
+            for t in "${targets[@]}"; do
+              name=${t%%|*}
+              attr=${t#*|}
+              out=$(nix eval --raw --reference-lock-file "$lock" "$attr.outPath")
+              [ -n "${seen[$out]:-}" ] && continue
+              seen[$out]=1
+              hash=$(basename "$out" | cut -d- -f1)
+
+              code=$(curl -sS -o /dev/null -w '%{http_code}' "https://$CACHE.cachix.org/$hash.narinfo")
+              case "$code" in
+                200) cached=true ;;
+                404) cached=false ;;
+                *) echo "::error::Unexpected HTTP $code from Cachix for $hash.narinfo ($name, $label)"; exit 1 ;;
+              esac
+
+              if [ "$cached" = false ] || [ "${{ inputs.force }}" = true ]; then
+                # Lock file and attribute contain no spaces.
+                echo "$lock $attr^*" >> "$plan"
+                building=true
+              else
+                building=false
+              fi
+              echo "- $name ($label): \`$out\` (already in Cachix: $cached, building: $building)" >> "$GITHUB_STEP_SUMMARY"
+            done
           done
 
-          if [ "${#build[@]}" -gt 0 ]; then
+          if [ -s "$plan" ]; then
             echo "needs_build=true" >> "$GITHUB_OUTPUT"
           else
             echo "needs_build=false" >> "$GITHUB_OUTPUT"
           fi
-          # Attribute paths contain no spaces.
-          echo "targets=${build[*]}" >> "$GITHUB_OUTPUT"
+          echo "plan=$plan" >> "$GITHUB_OUTPUT"
       - name: Build and push to Cachix
         if: steps.check.outputs.needs_build == 'true'
         env:
-          TARGETS: ${{ steps.check.outputs.targets }}
+          PLAN: ${{ steps.check.outputs.plan }}
         run: |
           set -euo pipefail
-          read -ra targets <<< "$TARGETS"
+          # One nix build per lock file, with all of that lock's missing targets.
           # Push explicitly: cachix-action's automatic push only covers paths built
           # here, not ones substituted from upstream. The NVIDIA module pulls the
           # kernel's dev output in as a build input.
-          nix build "${targets[@]}" --no-link --print-out-paths | cachix push "$CACHE"
+          for lock in $(cut -d' ' -f1 "$PLAN" | sort -u); do
+            mapfile -t targets < <(awk -v l="$lock" '$1 == l { print $2 }' "$PLAN")
+            nix build --reference-lock-file "$lock" "${targets[@]}" --no-link --print-out-paths \
+              | cachix push "$CACHE"
+          done
