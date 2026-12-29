@@ -201,6 +201,7 @@
             {
               #User modules
               nixos.ai.enable = false;
+              nixos.nvidia.hyprland.enable = true;
             }
           ];
         };
