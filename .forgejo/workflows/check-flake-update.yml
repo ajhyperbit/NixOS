@@ -49,8 +49,8 @@ jobs:
         env:
           UPDATE_KERNEL: ${{ inputs.update-kernel }}
         run: |
-          # The runner's default shell is bash -e: turn that off so a failing
-          # command is recorded in status= instead of ending the step early.
+          # The runner's default shell is bash -e: turn that off so status= is
+          # recorded before the step exits with nix's own exit code.
           set +e -uo pipefail
           # Scheduled runs update every input. Manual runs skip nix-cachyos-kernel,
           # so the kernel stays the one already in the store.
@@ -67,13 +67,13 @@ jobs:
             [ "$attempt" = 3 ] || sleep 60
           done
           echo "status=$status" >> "$FORGEJO_OUTPUT"
-          exit 0
+          exit "$status"
       - name: Build system with the updated lock
         id: build
         if: steps.update.outputs.status == '0'
         run: |
-          # The runner's default shell is bash -e: turn that off so a failing
-          # command is recorded in status= instead of ending the step early.
+          # The runner's default shell is bash -e: turn that off so status= is
+          # recorded before the step exits with nix's own exit code.
           set +e -uo pipefail
           # -L: include build logs of failing derivations; --keep-going: report every
           # failure in one run instead of stopping at the first.
@@ -106,9 +106,13 @@ jobs:
           "${run[@]}" nix build "$TOPLEVEL" --no-link -L --keep-going \
             --max-jobs "$jobs" --cores "$threads" 2>&1 |
             tee build.log | awk -f .forgejo/scripts/group-nix-log.awk
-          echo "status=${PIPESTATUS[0]}" >> "$FORGEJO_OUTPUT"
-          exit 0
+          status=${PIPESTATUS[0]}
+          echo "status=$status" >> "$FORGEJO_OUTPUT"
+          exit "$status"
+      # Runs after a failed update/build too, so the red mark stays on the step that
+      # actually failed and this one only fails if reporting itself goes wrong.
       - name: Report result in an issue
+        if: ${{ !cancelled() }}
         env:
           UPDATE_STATUS: ${{ steps.update.outputs.status }}
           BUILD_STATUS: ${{ steps.build.outputs.status }}

@@ -13,16 +13,22 @@
 #
 # Environment: LABEL, TOPLEVEL, BUILD_TIMEOUT, UPDATE_STATUS, BUILD_STATUS, and the
 # FORGEJO_* variables the runner sets. Reads update.log and build.log in the cwd.
+# The failed update/build step already marks the run red, so this exits 0 once it
+# has reported (or decided not to) and non-zero only if reporting itself failed.
 set -euo pipefail
 
 api_base="$FORGEJO_SERVER_URL/api/v1/repos/$FORGEJO_REPOSITORY"
-run_url="$FORGEJO_SERVER_URL/$FORGEJO_REPOSITORY/actions/runs/$FORGEJO_RUN_NUMBER"
 passing="$LABEL/passing"
 
 api() {
 	curl -fsS -H "Authorization: token $FORGEJO_TOKEN" \
 		-H 'Content-Type: application/json' "$api_base$1" "${@:2}"
 }
+
+# FORGEJO_SERVER_URL is the address the runner uses (http://127.0.0.1:3000 here);
+# links in issues need the public one, which the repo's html_url carries.
+repo_url=$(api "" | jq -r '.html_url // empty')
+run_url="${repo_url:-$FORGEJO_SERVER_URL/$FORGEJO_REPOSITORY}/actions/runs/$FORGEJO_RUN_NUMBER"
 strip() { sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$@"; }
 
 label_description() {
@@ -54,7 +60,7 @@ comment() {
 
 if [ "$UPDATE_STATUS" = 0 ] && [ "$BUILD_STATUS" = 124 ]; then
 	echo "::warning::Build did not finish within $BUILD_TIMEOUT; no issue opened."
-	exit 1
+	exit 0
 fi
 
 issue=$(api "/issues?state=open&type=issues&labels=$LABEL&limit=1")
@@ -120,7 +126,7 @@ transient='Could(n.t| not) resolve host|Network is unreachable|cannot connect to
 if grep -Eiq "$transient" errors.txt; then
 	echo "::warning::Failed on a local network or nix-daemon problem; no issue opened:"
 	grep -Ei "$transient" errors.txt | head -n 5
-	exit 1
+	exit 0
 fi
 
 # Sort the failure into kinds, from the top-level `error:` lines only (a failed
@@ -145,6 +151,44 @@ fi
 kind_list=$(printf '%s, ' "${kinds[@]}")
 kind_list=${kind_list%, }
 
+# Summary of errors.txt for the top of the issue. With --keep-going nix prints one
+# "Cannot build" block per derivation that only failed because a dependency did;
+# those are dropped (and counted), as are repeated blocks and output paths. Each
+# real builder failure keeps only its last 10 log lines. Other errors (evaluation,
+# cache) are kept whole. The full text goes in a collapsed section below it.
+awk '
+function flush(   i, start) {
+	if (head == "") return
+	if (dep) { ndep++ }
+	else if (!(head in seen)) {
+		seen[head] = 1
+		print head
+		for (i = 1; i <= nbody; i++) print body[i]
+		start = nlog > 10 ? nlog - 9 : 1
+		if (nlog > 10) print "       > ... (" nlog - 10 " earlier log lines in the full error below)"
+		for (i = start; i <= nlog; i++) print logl[i]
+		if (hint != "") print hint
+	}
+	head = ""; nbody = 0; nlog = 0; dep = 0; paths = 0; hint = ""
+}
+/^error:/ { flush(); head = $0; next }
+head == "" { next }
+/^       Reason: [0-9]+ dependenc(y|ies) failed/ { dep = 1; next }
+/^       Output paths:/ { paths = 1; next }
+paths && /^         \/nix\/store\// { next }
+{ paths = 0 }
+/^       >( |$)/ { logl[++nlog] = $0; next }
+/^       Last [0-9]+ log lines:/ { next }
+/^       For full logs, run:/ { next }
+/^         nix log / { hint = "       (full build log: " substr($0, 10) ")"; next }
+{ body[++nbody] = $0 }
+END {
+	flush()
+	if (ndep) print "\n(" ndep " more derivation(s) failed only because a dependency above failed.)"
+}' errors.txt >summary.txt
+[ -s summary.txt ] || cp errors.txt summary.txt
+
+summary=$(head -c 8000 summary.txt)
 errors=$(head -c 20000 errors.txt)
 tail=$(tail -n 1000 clean.log | tail -c 60000)
 updated=$(strip update.log | head -c 8000)
@@ -160,8 +204,17 @@ The system no longer builds with an updated \`flake.lock\` ($date).
 ### Error
 
 \`\`\`\`text
+$summary
+\`\`\`\`
+
+<details>
+<summary>Full error output</summary>
+
+\`\`\`\`text
 $errors
 \`\`\`\`
+
+</details>
 
 <details>
 <summary>Updated inputs</summary>
@@ -198,4 +251,3 @@ else
 		'{title: $title, body: $body, labels: ([$main] + $ids)}' |
 		api /issues -X POST -d @- | jq -r --arg k "$kind_list" '"Opened #\(.number) (\($k))"'
 fi
-exit 1
