@@ -46,7 +46,7 @@ Flakes only see git-tracked files — `git add` new `.nix` files before evaluati
 
 ## AI usage disclosure (0rwx)
 
-Unless otherwise stated, this repo declares **AI:W** under the [0rwx](https://0rwx.com) framework ("AI has read-write permissions" — AI collaboration; the human reads and fixes the code). The README carries the AI:W badge, a one-line disclosure blockquote and an "AI Usage" section; keep them if editing the README. Labels may be per commit rather than per file: the user may put a level in a commit message (AI:0 / AI:R / AI:W), which overrides the repo-wide AI:W for that commit's changes. Never add or alter an AI label on commits you didn't take part in. In PR descriptions you write, include a disclosure line (plain blockquote — avoid `[!NOTE]` alert/table syntax, it doesn't render outside GitHub):
+Unless otherwise stated, this repo declares **AI:W** under the [0rwx](https://0rwx.com) framework ("AI has read-write permissions" — AI collaboration; the human reads and fixes the code). The README carries the AI:W badge, a one-line disclosure blockquote and an "AI Usage" section; keep them if editing the README. Labels may be per commit rather than per file: the user may put a level in a commit message (AI:0 / AI:R / AI:W / AI:X, where AI:X means "AI made": the author can no longer read the work), which overrides the repo-wide AI:W for that commit's changes. Never add or alter an AI label on commits you didn't take part in. In PR descriptions you write, include a disclosure line (plain blockquote — avoid `[!NOTE]` alert/table syntax, it doesn't render outside GitHub):
 
 ```markdown
 > **[AI:W](https://0rwx.com)** — Written with Claude Code; reviewed and verified by me.
