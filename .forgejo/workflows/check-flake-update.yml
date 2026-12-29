@@ -49,7 +49,9 @@ jobs:
         env:
           UPDATE_KERNEL: ${{ inputs.update-kernel }}
         run: |
-          set -uo pipefail
+          # The runner's default shell is bash -e: turn that off so a failing
+          # command is recorded in status= instead of ending the step early.
+          set +e -uo pipefail
           # Scheduled runs update every input. Manual runs skip nix-cachyos-kernel,
           # so the kernel stays the one already in the store.
           inputs=()
@@ -70,7 +72,9 @@ jobs:
         id: build
         if: steps.update.outputs.status == '0'
         run: |
-          set -uo pipefail
+          # The runner's default shell is bash -e: turn that off so a failing
+          # command is recorded in status= instead of ending the step early.
+          set +e -uo pipefail
           # -L: include build logs of failing derivations; --keep-going: report every
           # failure in one run instead of stopping at the first.
           # Stopping the nix client makes the daemon abandon its builds. --pdeathsig
