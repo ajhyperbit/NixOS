@@ -15,8 +15,9 @@ name: check-flake-update
 # It starts at 04:00 and must be done by 07:30 so the machine isn't busy when the user
 # starts their day; the runner's own 3-hour job limit is the hard stop.
 #
-# A manual run keeps nix-cachyos-kernel at its locked revision (unless the
-# `update-kernel` input is ticked), so testing never builds a new kernel.
+# A manual run keeps the inputs picked in its `keep` choice at their locked
+# revision: nix-cachyos-kernel by default (so testing never builds a new kernel),
+# nixpkgs, both, or nothing.
 #
 # CPU use: scheduled runs use ~3/4 of the CPU threads, and both builds together are
 # cut off after BUILD_MINUTES; manual runs use ~1/4 of the threads and have no time
@@ -28,10 +29,15 @@ on:
       timezone: America/Chicago
   workflow_dispatch:
     inputs:
-      update-kernel:
-        description: Also update nix-cachyos-kernel (may build a new kernel locally)
-        type: boolean
-        default: false
+      keep:
+        description: Inputs to keep at their locked revision (updating the kernel may build it locally)
+        type: choice
+        default: nix-cachyos-kernel
+        options:
+          - nix-cachyos-kernel
+          - nixpkgs
+          - nix-cachyos-kernel and nixpkgs
+          - nothing (update everything)
 jobs:
   check:
     # GitHub only reads .github/workflows, so this guard is just a safety net in
@@ -65,17 +71,26 @@ jobs:
         id: update
         if: ${{ !cancelled() }}
         env:
-          UPDATE_KERNEL: ${{ inputs.update-kernel }}
+          KEEP: ${{ inputs.keep }}
         run: |
           # The runner's default shell is bash -e: turn that off so status= is
           # recorded before the step exits with nix's own exit code.
           set +e -uo pipefail
-          # Scheduled runs update every input. Manual runs skip nix-cachyos-kernel,
-          # so the kernel stays the one already in the store.
+          # Scheduled runs update every input. Manual runs keep the inputs picked in
+          # `keep` (by default nix-cachyos-kernel, so the kernel stays the one
+          # already in the store) and update the rest.
+          keep=()
+          if [ "$FORGEJO_EVENT_NAME" = workflow_dispatch ]; then
+            case "$KEEP" in
+              nothing*) ;;
+              "nix-cachyos-kernel and nixpkgs") keep=(nix-cachyos-kernel nixpkgs) ;;
+              *) keep=("${KEEP:-nix-cachyos-kernel}") ;;
+            esac
+          fi
           inputs=()
-          if [ "$FORGEJO_EVENT_NAME" = workflow_dispatch ] && [ "$UPDATE_KERNEL" != true ]; then
-            mapfile -t inputs < <(jq -r '.nodes.root.inputs | keys[] | select(. != "nix-cachyos-kernel")' flake.lock)
-            echo "Manual run: keeping nix-cachyos-kernel at its locked revision."
+          if [ "${#keep[@]}" -gt 0 ]; then
+            echo "Manual run: keeping ${keep[*]} at the locked revision."
+            mapfile -t inputs < <(jq -r '.nodes.root.inputs | keys[] | select(IN($ARGS.positional[]) | not)' flake.lock --args "${keep[@]}")
           fi
           setpriv --pdeathsig TERM -- nix flake update "${inputs[@]}" 2>&1 | tee update.log
           status=${PIPESTATUS[0]}
