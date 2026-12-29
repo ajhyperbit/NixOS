@@ -1,26 +1,30 @@
 name: check-flake-update
-# Daily canary for `nix flake update`: bump every input in the runner's checkout
-# (nothing is committed), build the full nixos system closure against the new lock,
-# and open a Forgejo issue labelled `flake-update` only when there is something to
-# look at. Failures are sorted into kinds (eval / build / cache) and labelled; on a
-# later success the issue gets one comment, and is closed only if it was purely a
-# build failure. Timeouts and local network/nix-daemon trouble only warn.
-# Details: .forgejo/scripts/report-flake-update.sh
+# Daily canary for `nix flake update`. It first builds the nixos system closure with
+# the current flake.lock (cheap: normally all of it is already in the store), then
+# bumps every input in the runner's checkout (nothing is committed) and builds it
+# again. A Forgejo issue labelled `flake-update` is opened only when there is
+# something to look at, and it says whether the build already failed before the
+# update or the update broke it. Failures are sorted into kinds (eval / build /
+# cache) and labelled; on a later success the issue gets one comment, and is closed
+# only if it was purely a build failure. Timeouts and local network/nix-daemon
+# trouble only warn. Details: .forgejo/scripts/report-flake-update.sh
 #
 # Forgejo-only, on the `native` runner: it runs on the desktop itself and talks to the
 # host's nix-daemon, so it reuses the existing /nix/store and only fetches or builds
 # what the update changed. A GitHub-hosted runner has no room for the ~60 GiB closure.
-# It must be done by 07:00 so the machine isn't busy when the user starts their day.
+# It starts at 04:00 and must be done by 07:30 so the machine isn't busy when the user
+# starts their day; the runner's own 3-hour job limit is the hard stop.
 #
 # A manual run keeps nix-cachyos-kernel at its locked revision (unless the
 # `update-kernel` input is ticked), so testing never builds a new kernel.
 #
-# CPU use: scheduled runs use ~3/4 of the CPU threads and are cut off after
-# BUILD_TIMEOUT; manual runs use ~1/4 of the threads and have no time limit, so
-# testing can run while the machine is in use.
+# CPU use: scheduled runs use ~3/4 of the CPU threads, and both builds together are
+# cut off after BUILD_MINUTES; manual runs use ~1/4 of the threads and have no time
+# limit, so testing can run while the machine is in use. See
+# .forgejo/scripts/nix-build-capped.sh.
 on:
   schedule:
-    - cron: "0 5 * * *"
+    - cron: "0 4 * * *"
       timezone: America/Chicago
   workflow_dispatch:
     inputs:
@@ -37,15 +41,29 @@ jobs:
     env:
       LABEL: flake-update
       TOPLEVEL: .#nixosConfigurations.nixos.config.system.build.toplevel
-      BUILD_TIMEOUT: 105m
+      # Shared by both builds on a scheduled run; leaves time for the update and
+      # the report within the runner's 3-hour job limit (04:00 start, done by 07:00).
+      BUILD_MINUTES: 165
     steps:
       # The runner unit's PATH holds only its hostPackages; add the system profile
       # for jq and friends rather than duplicating packages into the runner config.
       - name: Use the system profile's tools
-        run: echo /run/current-system/sw/bin >> "$FORGEJO_PATH"
+        id: setup
+        run: |
+          echo /run/current-system/sw/bin >> "$FORGEJO_PATH"
+          echo "deadline=$(($(date +%s) + BUILD_MINUTES * 60))" >> "$FORGEJO_OUTPUT"
       - uses: actions/checkout@v5
+      # A failure here means the current flake.lock (or the config itself) is
+      # already broken, which the report tells apart from breakage by the update.
+      - name: Build system with the current lock
+        id: baseline
+        env:
+          DEADLINE: ${{ steps.setup.outputs.deadline }}
+        run: bash .forgejo/scripts/nix-build-capped.sh baseline.log
+      # Steps below use !cancelled() so they still run after a failed build above.
       - name: Update flake.lock (not committed)
         id: update
+        if: ${{ !cancelled() }}
         env:
           UPDATE_KERNEL: ${{ inputs.update-kernel }}
         run: |
@@ -59,61 +77,22 @@ jobs:
             mapfile -t inputs < <(jq -r '.nodes.root.inputs | keys[] | select(. != "nix-cachyos-kernel")' flake.lock)
             echo "Manual run: keeping nix-cachyos-kernel at its locked revision."
           fi
-          # Retry so a network blip fetching inputs doesn't count as a failure.
-          for attempt in 1 2 3; do
-            setpriv --pdeathsig TERM -- nix flake update "${inputs[@]}" 2>&1 | tee update.log
-            status=${PIPESTATUS[0]}
-            [ "$status" = 0 ] && break
-            [ "$attempt" = 3 ] || sleep 60
-          done
+          setpriv --pdeathsig TERM -- nix flake update "${inputs[@]}" 2>&1 | tee update.log
+          status=${PIPESTATUS[0]}
           echo "status=$status" >> "$FORGEJO_OUTPUT"
           exit "$status"
       - name: Build system with the updated lock
         id: build
-        if: steps.update.outputs.status == '0'
-        run: |
-          # The runner's default shell is bash -e: turn that off so status= is
-          # recorded before the step exits with nix's own exit code.
-          set +e -uo pipefail
-          # -L: include build logs of failing derivations; --keep-going: report every
-          # failure in one run instead of stopping at the first.
-          # Stopping the nix client makes the daemon abandon its builds. --pdeathsig
-          # makes sure it is stopped when the job is cancelled or times out: the
-          # runner only kills this shell, which would otherwise leave timeout and nix
-          # running on their own. Tested with kill -9 of the step shell.
-          #
-          # CPU budget: 3/4 of the CPU threads (nproc) on a schedule, 1/4 on a
-          # manual run, split into up to 2 parallel builds (--max-jobs) of --cores
-          # threads each (--cores is a thread count: it becomes make -j). The
-          # daemon honours both from this non-trusted user. It's a soft cap: it sets how
-          # many builds run and the -j they're given, not a hard cgroup limit.
-          # build.log keeps the raw output for the report; the awk filter only folds
-          # the build output in the log view (the plan and errors stay visible).
-          total=$(nproc)
-          run=(setpriv --pdeathsig KILL --)
-          if [ "$FORGEJO_EVENT_NAME" = workflow_dispatch ]; then
-            budget=$((total / 4))
-            limit="no time limit"
-          else
-            budget=$((total * 3 / 4))
-            run+=(timeout --foreground "$BUILD_TIMEOUT" setpriv --pdeathsig TERM --)
-            limit="cut off after $BUILD_TIMEOUT"
-          fi
-          [ "$budget" -ge 1 ] || budget=1
-          jobs=$((budget >= 2 ? 2 : 1))
-          threads=$((budget / jobs))
-          echo "Building with $jobs parallel build(s) x $threads thread(s) = $((jobs * threads)) of $total CPU threads, $limit."
-          "${run[@]}" nix build "$TOPLEVEL" --no-link -L --keep-going \
-            --max-jobs "$jobs" --cores "$threads" 2>&1 |
-            tee build.log | awk -f .forgejo/scripts/group-nix-log.awk
-          status=${PIPESTATUS[0]}
-          echo "status=$status" >> "$FORGEJO_OUTPUT"
-          exit "$status"
+        if: ${{ !cancelled() && steps.update.outputs.status == '0' }}
+        env:
+          DEADLINE: ${{ steps.setup.outputs.deadline }}
+        run: bash .forgejo/scripts/nix-build-capped.sh build.log
       # Runs after a failed update/build too, so the red mark stays on the step that
       # actually failed and this one only fails if reporting itself goes wrong.
       - name: Report result in an issue
         if: ${{ !cancelled() }}
         env:
+          BASELINE_STATUS: ${{ steps.baseline.outputs.status }}
           UPDATE_STATUS: ${{ steps.update.outputs.status }}
           BUILD_STATUS: ${{ steps.build.outputs.status }}
         run: bash .forgejo/scripts/report-flake-update.sh
