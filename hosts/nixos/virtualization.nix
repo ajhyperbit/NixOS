@@ -1,4 +1,5 @@
 {
+  lib,
   pkgs,
   config,
   ...
@@ -7,8 +8,9 @@
   boot.kernelParams = [
     "amd_iommu=on"
     "iommu=pt"
-    # Blindfold the host from touching the RTX 3050
-    "vfio-pci.ids=10de:2584,10de:2291"
+    # Blindfold the host from touching the RTX 3050 (IDs from nvidia/nvidia-toggle.nix);
+    # `nvidia --connect` hands it to the host at runtime when nixos.nvidia.enable is set.
+    "vfio-pci.ids=${lib.concatStringsSep "," config.nixos.nvidia.pciIds}"
 
     "kvmfr.static_size_mb=128"
   ];

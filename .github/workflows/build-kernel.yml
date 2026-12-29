@@ -1,19 +1,23 @@
 name: build-kernel
-# Keep the ajhyperbit Cachix cache warm with the newest CachyOS kernel, so a local
-# `nix flake update` + rebuild finds it already built instead of waiting on CI.
+# Keep the ajhyperbit Cachix cache warm with the newest CachyOS kernel (and the NVIDIA
+# kernel module built against it), so a local `nix flake update` + rebuild finds them
+# already built instead of waiting on CI.
 #
 # Every run: bump only the nix-cachyos-kernel input (in the runner's checkout; nothing
-# is committed), evaluate the kernel's store path, and build + push it only if Cachix
-# doesn't have it yet. The kernel comes from the input's `pinned` overlay, which builds
-# against nix-cachyos-kernel's own nixpkgs, so its store path depends only on that
-# input's revision: what CI builds here is what the local machine will ask for.
+# is committed), evaluate the store path of each target, and build + push the ones
+# Cachix doesn't have yet. Targets: the kernel, plus the closed NVIDIA module
+# (hardware.nvidia.package.mod) when the host enables hardware.nvidia (nixos.nvidia.enable).
+# Both come from the input's `pinned` overlay, whose kernelPackages set builds against
+# nix-cachyos-kernel's own nixpkgs, so their store paths depend only on that input's
+# revision: what CI builds here is what the local machine will ask for. The NVIDIA
+# userspace (nvidia-x11) doesn't depend on the kernel and is already in lantian's cache.
 on:
   schedule:
     - cron: "23 */6 * * *" # every 6 hours; a run with nothing to do takes a couple of minutes
   workflow_dispatch:
     inputs:
       force:
-        description: Build and push even if Cachix already has the kernel
+        description: Build and push even if Cachix already has the kernel and NVIDIA module
         type: boolean
         default: false
 # One kernel build at a time; a scheduled run waits for a build still in progress.
@@ -29,7 +33,7 @@ jobs:
     timeout-minutes: 355 # GitHub-hosted jobs are capped at 6h
     env:
       CACHE: ajhyperbit
-      KERNEL: .#nixosConfigurations.nixos.config.boot.kernelPackages.kernel
+      CFG: .#nixosConfigurations.nixos.config
     steps:
       - uses: actions/checkout@v5
       - uses: DeterminateSystems/nix-installer-action@main
@@ -50,34 +54,56 @@ jobs:
           set -euo pipefail
           nix flake update nix-cachyos-kernel
           rev=$(jq -r '.nodes["nix-cachyos-kernel"].locked.rev' flake.lock)
-          out=$(nix eval --raw "$KERNEL.outPath")
-          hash=$(basename "$out" | cut -d- -f1)
 
-          code=$(curl -sS -o /dev/null -w '%{http_code}' "https://$CACHE.cachix.org/$hash.narinfo")
-          case "$code" in
-            200) cached=true ;;
-            404) cached=false ;;
-            *) echo "::error::Unexpected HTTP $code from Cachix for $hash.narinfo"; exit 1 ;;
-          esac
-
-          if [ "$cached" = true ] && [ "${{ inputs.force }}" != true ]; then
-            needs_build=false
-          else
-            needs_build=true
+          # name|attribute; every output (^*) of each attribute is built and pushed.
+          targets=("kernel|$CFG.boot.kernelPackages.kernel")
+          if [ "$(nix eval "$CFG.hardware.nvidia.enabled")" = true ]; then
+            targets+=("nvidia-module|$CFG.hardware.nvidia.package.mod")
           fi
-          echo "needs_build=$needs_build" >> "$GITHUB_OUTPUT"
 
           {
             echo "### CachyOS kernel"
             echo "- nix-cachyos-kernel: \`$rev\`"
-            echo "- kernel: \`$out\`"
-            echo "- already in Cachix: $cached"
-            echo "- building: $needs_build"
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Build kernel and push to Cachix
+
+          build=()
+          for t in "${targets[@]}"; do
+            name=${t%%|*}
+            attr=${t#*|}
+            out=$(nix eval --raw "$attr.outPath")
+            hash=$(basename "$out" | cut -d- -f1)
+
+            code=$(curl -sS -o /dev/null -w '%{http_code}' "https://$CACHE.cachix.org/$hash.narinfo")
+            case "$code" in
+              200) cached=true ;;
+              404) cached=false ;;
+              *) echo "::error::Unexpected HTTP $code from Cachix for $hash.narinfo ($name)"; exit 1 ;;
+            esac
+
+            if [ "$cached" = false ] || [ "${{ inputs.force }}" = true ]; then
+              build+=("$attr^*")
+              building=true
+            else
+              building=false
+            fi
+            echo "- $name: \`$out\` (already in Cachix: $cached, building: $building)" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+          if [ "${#build[@]}" -gt 0 ]; then
+            echo "needs_build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "needs_build=false" >> "$GITHUB_OUTPUT"
+          fi
+          # Attribute paths contain no spaces.
+          echo "targets=${build[*]}" >> "$GITHUB_OUTPUT"
+      - name: Build and push to Cachix
         if: steps.check.outputs.needs_build == 'true'
+        env:
+          TARGETS: ${{ steps.check.outputs.targets }}
         run: |
           set -euo pipefail
-          # ^* = every output (out, dev, modules). Push explicitly: cachix-action's
-          # automatic push only covers paths built here, not ones substituted from upstream.
-          nix build "$KERNEL^*" --no-link --print-out-paths | cachix push "$CACHE"
+          read -ra targets <<< "$TARGETS"
+          # Push explicitly: cachix-action's automatic push only covers paths built
+          # here, not ones substituted from upstream. The NVIDIA module pulls the
+          # kernel's dev output in as a build input.
+          nix build "${targets[@]}" --no-link --print-out-paths | cachix push "$CACHE"

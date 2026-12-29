@@ -168,6 +168,7 @@
             ./hosts/${host}/${host}-hm.nix
             ./hosts/${host}/cachyos-kernel.nix
             ./hosts/${host}/virtualization.nix
+            ./hosts/${host}/nvidia/nvidia-toggle.nix
             ./hosts/common/common-module.nix
             ./hosts/common/packages/default.nix
             ./hosts/common/hyprland/ironbar/ironbar.nix
