@@ -1,0 +1,50 @@
+#compdef nvidia
+# zsh completion for the `nvidia` command (nvidia-toggle.sh).
+# Commands first; the wait options only after --disconnect, and
+# --allow-term/--allow-kill/--timeout only once --hold or --daemon is given.
+
+local cmd="" mode="" w
+local -a specs
+
+for w in "${(@)words[2,CURRENT-1]}"; do
+  case $w in
+    --connect|connect|--disconnect|disconnect|--status|status|--help|help) cmd=${w#--} ;;
+    -h|--hold|-d|--daemon) mode=1 ;;
+  esac
+done
+
+specs=('(- *)--help[show usage]')
+
+case $cmd in
+  '')
+    specs+=(
+      '--status[show which driver owns each function of the card]'
+      '--connect[give the card to the host (nvidia + snd_hda_intel)]'
+      '--disconnect[give the card back to vfio-pci for VMs]'
+    )
+    ;;
+  disconnect)
+    specs+=(
+      '--disconnect[give the card back to vfio-pci for VMs]'
+      '(-h --hold -d --daemon)'{-h,--hold}'[wait in this terminal until nothing holds the card]'
+      '(-h --hold -d --daemon)'{-d,--daemon}'[wait in the background unit nvidia-disconnect]'
+    )
+    if [[ -n $mode ]]; then
+      specs+=(
+        '(--allow-term --allow-kill)--allow-term[SIGTERM the processes holding the card]'
+        '(--allow-term --allow-kill)--allow-kill[SIGTERM, then SIGKILL what is left after 10s]'
+        '--timeout=[give up after this many seconds (default 60)]:seconds:(30 60 120 300)'
+      )
+    fi
+    ;;
+  *)
+    specs+=("--$cmd")
+    ;;
+esac
+
+# The bare-word forms (`nvidia disconnect ...`) are positional to _arguments.
+if [[ ${words[(I)(connect|disconnect|status|help)]} -gt 1 ]]; then
+  specs+=('1:command:(connect disconnect status help)')
+fi
+
+_arguments $specs

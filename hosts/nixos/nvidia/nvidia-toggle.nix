@@ -23,6 +23,19 @@ let
     ''
     + builtins.readFile ./nvidia-toggle.sh;
   };
+
+  # The command plus its zsh and bash completions (linked via share/zsh and
+  # share/bash-completion in environment.pathsToLink).
+  nvidiaPackage = pkgs.symlinkJoin {
+    name = "nvidia";
+    paths = [
+      nvidiaToggle
+      (pkgs.writeTextDir "share/zsh/site-functions/_nvidia" (builtins.readFile ./completions/_nvidia))
+      (pkgs.writeTextDir "share/bash-completion/completions/nvidia" (
+        builtins.readFile ./completions/nvidia.bash
+      ))
+    ];
+  };
 in
 {
   options = {
@@ -96,7 +109,7 @@ in
           nvidiaPersistenced = false;
         };
 
-        environment.systemPackages = [ nvidiaToggle ];
+        environment.systemPackages = [ nvidiaPackage ];
       }
 
       (lib.mkIf cfg.hyprland.enable {
