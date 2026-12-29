@@ -3,7 +3,7 @@
 
   inputs = {
     # Base inputs - no follows
-    nixpkgs.url = "nixpkgs/nixos-unstable";
+    nixpkgs.url = "nixpkgs/nixos-unstable"
     nixpkgs-stable.url = "nixpkgs/nixos-26.11";
     nixpkgs-lib.url = "github:nix-community/nixpkgs.lib";
     nix-systems.url = "github:nix-systems/default";
