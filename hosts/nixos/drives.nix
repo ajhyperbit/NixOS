@@ -60,8 +60,8 @@
   services.btrbk.instances."sata-ssd" = {
     onCalendar = "daily";
     settings = {
-      snapshot_preserve_min = "30d";
-      snapshot_preserve = "6m";
+      snapshot_preserve_min = "3d";
+      snapshot_preserve = "1w";
       volume."/run/media/${username}/SATA-SSD" = {
         subvolume = ".";
         snapshot_dir = "/run/media/${username}/SATA-SSD-snapshots";
@@ -99,8 +99,8 @@
   services.btrbk.instances."data" = {
     onCalendar = "daily";
     settings = {
-      snapshot_preserve_min = "30d";
-      snapshot_preserve = "6m";
+      snapshot_preserve_min = "7d";
+      snapshot_preserve = "1m";
       volume."/run/media/${username}/DATA" = {
         subvolume = ".";
         snapshot_dir = "/run/media/${username}/DATA-snapshots";
